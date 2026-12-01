@@ -5261,16 +5261,8 @@ function applyNewSeasonRosters() {
   showToast(`✅ ${moved} taşındı, ${added} eklendi`, 'ok');
 }
 
-function applySeasonPromotionRelegation() {
-  if (!isLoggedIn()) { showToast('Bu işlem için yönetici girişi gerekli.', 'err'); return; }
-  if (!confirm(
-    'DİKKAT: Bu işlem, GÜNCEL puan durumuna ve girilmiş Play-off sonuçlarına bakarak ' +
-    'tüm oyuncuları otomatik olarak yeni liglere taşıyacak.\n\n' +
-    'Bunu yapmadan ÖNCE mevcut sezonu Arşiv sekmesinden arşivlediğinizden ve ' +
-    'Play-off sonuçlarını girdiğinizden emin olun.\n\n' +
-    'Devam etmek istiyor musunuz?'
-  )) return;
-
+// Yükselme/düşme hesabı (uygulamadan, sadece hesaplar). Hem uygulama hem 'Sezonun Enleri' görseli kullanır.
+function computeSeasonMoves() {
   const standings = {
     super: getStandings('super'),
     l2: getStandings('l2'),
@@ -5338,6 +5330,21 @@ function applySeasonPromotionRelegation() {
     if (idx === 0 && po3 && po3.winner === p.name) addMove(p, 'l5', 'l3');
     else addMove(p, 'l5', 'l4');
   });
+
+  return { moves, playoffs: [po1, po2, po3] };
+}
+
+function applySeasonPromotionRelegation() {
+  if (!isLoggedIn()) { showToast('Bu işlem için yönetici girişi gerekli.', 'err'); return; }
+  if (!confirm(
+    'DİKKAT: Bu işlem, GÜNCEL puan durumuna ve girilmiş Play-off sonuçlarına bakarak ' +
+    'tüm oyuncuları otomatik olarak yeni liglere taşıyacak.\n\n' +
+    'Bunu yapmadan ÖNCE mevcut sezonu Arşiv sekmesinden arşivlediğinizden ve ' +
+    'Play-off sonuçlarını girdiğinizden emin olun.\n\n' +
+    'Devam etmek istiyor musunuz?'
+  )) return;
+
+  const { moves } = computeSeasonMoves();
 
   if (!moves.length) { showToast('Taşınacak oyuncu bulunamadı — puan durumu boş olabilir.', 'err'); return; }
 
@@ -8464,6 +8471,42 @@ function buildSeasonBestsHtml(code) {
   };
 
   let html = '';
+  // 🏆 Lig şampiyonları: resmi puan durumunun 1. sırası (eşitlikte ikili averaj kuralı getStandings'te zaten uygulanıyor)
+  const champLeagues = code ? [code] : ['super', 'l2', 'l3', 'l4', 'l5'];
+  const champs = champLeagues.map(c => {
+    const st = getStandings(c);
+    return st.length && st[0].mp > 0 ? { lg: c, p: st[0] } : null;
+  }).filter(Boolean);
+  if (champs.length) {
+    const rows = champs.map(({ lg, p }) => `<div style="display:flex;align-items:center;padding:13px 0;border-bottom:1px solid ${LINE}">
+        <div style="width:190px;flex-shrink:0;font-size:16px;font-weight:800;letter-spacing:0.1em;color:${ACC}">${leagueName(lg).toUpperCase()}</div>
+        <div style="flex:1;min-width:0;font-size:${code ? 30 : 24}px;font-weight:900;color:${TX};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏆 ${esc(p.name)}</div>
+        <div style="font-size:15px;color:${SUB};font-weight:700;white-space:nowrap">${p.pts} puan · ${p.mw}G ${p.ml}M</div>
+      </div>`).join('');
+    html += panel(`${head(code ? 'LİG ŞAMPİYONU' : 'LİG ŞAMPİYONLARI')}${rows}`);
+  }
+  // ⬆⬇ Yükselen / düşenler (puan durumu + play-off sonuçlarından, uygulamadan hesaplanır)
+  {
+    const mv = computeSeasonMoves();
+    const order = ['super', 'l2', 'l3', 'l4', 'l5'];
+    const rank = c => order.indexOf(c);
+    const rowsMv = (code ? [code] : order).map(lg => {
+      const mine = mv.moves.filter(m => m.from === lg);
+      const up = mine.filter(m => rank(m.to) < rank(m.from));
+      const down = mine.filter(m => rank(m.to) > rank(m.from));
+      if (!up.length && !down.length) return '';
+      const list = (arr, col) => arr.length ? arr.map(m => `<div style="font-size:18px;font-weight:800;color:${TX};line-height:1.45">${esc(m.name)} <span style="font-size:13px;color:${col};font-weight:700">→ ${leagueName(m.to)}</span></div>`).join('') : `<span style="font-size:16px;color:${SUB}">–</span>`;
+      return `<tr><td style="padding:12px 6px;border-bottom:1px solid ${LINE};font-size:16px;font-weight:800;color:${ACC};white-space:nowrap;vertical-align:top">${leagueName(lg).toUpperCase()}</td>
+        <td style="padding:12px 6px;border-bottom:1px solid ${LINE};vertical-align:top">${list(up, '#7ee08a')}</td>
+        <td style="padding:12px 6px;border-bottom:1px solid ${LINE};vertical-align:top">${list(down, '#ff9a9a')}</td></tr>`;
+    }).join('');
+    if (rowsMv) {
+      const th = (t, col) => `<th style="padding:6px;text-align:left;font-size:13px;letter-spacing:0.1em;color:${col};font-weight:800;border-bottom:1px solid ${LINE}">${t}</th>`;
+      const noPo = mv.playoffs.some(x => !x);
+      html += panel(`${head('YÜKSELENLER · DÜŞENLER')}<table style="width:100%;border-collapse:collapse"><tr>${th('', ACC)}${th('▲ YÜKSELENLER', '#7ee08a')}${th('▼ DÜŞENLER', '#ff9a9a')}</tr>${rowsMv}</table>${noPo ? `<div style="font-size:13px;color:${SUB};margin-top:8px">Play-off sonuçları eksik: 9. sıradakiler ve play-off kazananları henüz dahil değil.</div>` : ''}`);
+    }
+  }
+
   if (b.table.length) {
     const th = t => `<th style="padding:6px;text-align:left;font-size:13px;letter-spacing:0.1em;color:${ACC};font-weight:800;border-bottom:1px solid ${LINE}">${t}</th>`;
     const rows = b.table.map(r => `<tr><td style="padding:11px 6px;border-bottom:1px solid ${LINE};font-size:16px;font-weight:800;color:${ACC};white-space:nowrap;vertical-align:middle">${leagueName(r.lg).toUpperCase()}</td>${
