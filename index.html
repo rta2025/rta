@@ -5294,7 +5294,7 @@ function computeSeasonMoves() {
     const p9 = standings.super[8];
     if (po1 && po1.winner !== p9.name) addMove(p9, 'super', 'l2');
   }
-  standings.super.slice(-3).forEach(p => addMove(p, 'super', 'l2'));
+  standings.super.slice(-3).forEach(p => { if (p !== standings.super[8]) addMove(p, 'super', 'l2'); });
 
   // ── 2. Lig: ilk 3 çıkar, 9. sıra play-off'a bağlı, son 3 düşer ──
   standings.l2.slice(0, 3).forEach(p => addMove(p, 'l2', 'super'));
@@ -5302,7 +5302,7 @@ function computeSeasonMoves() {
     const p9 = standings.l2[8];
     if (po2 && po2.winner !== p9.name) addMove(p9, 'l2', 'l3');
   }
-  standings.l2.slice(-3).forEach(p => addMove(p, 'l2', 'l3'));
+  standings.l2.slice(-3).forEach(p => { if (p !== standings.l2[8]) addMove(p, 'l2', 'l3'); });
 
   // ── 3. Lig: ilk 3 çıkar (1.si play-off1'i kazandıysa direkt Süper Lig'e),
   //            9. sıra play-off3'e bağlı, son 3 düşer ──
@@ -5314,7 +5314,7 @@ function computeSeasonMoves() {
     const p9 = standings.l3[8];
     if (po3 && po3.winner !== p9.name) addMove(p9, 'l3', 'l4');
   }
-  standings.l3.slice(-3).forEach(p => addMove(p, 'l3', 'l4'));
+  standings.l3.slice(-3).forEach(p => { if (p !== standings.l3[8]) addMove(p, 'l3', 'l4'); });
 
   // ── 4. Lig: ilk 3 çıkar (1.si play-off2'yi kazandıysa direkt 2. Lig'e),
   //            son 3 düşer ──
@@ -5331,7 +5331,16 @@ function computeSeasonMoves() {
     else addMove(p, 'l5', 'l4');
   });
 
-  return { moves, playoffs: [po1, po2, po3] };
+  // Sonucu girilmemiş play-off'ların oyuncuları: yeri belli değil, taşınmaz
+  const pending = [];
+  [[po1, 1, standings.l3[0], 'l3', standings.super[8], 'super'],
+   [po2, 2, standings.l4[0], 'l4', standings.l2[8], 'l2'],
+   [po3, 3, standings.l5[0], 'l5', standings.l3[8], 'l3']].forEach(([po, type, a, aLg, b, bLg]) => {
+    if (po || !a || !b) return;
+    pending.push({ type, a: { id: a.id, name: a.name, lg: aLg, rank: 1 }, b: { id: b.id, name: b.name, lg: bLg, rank: 9 } });
+  });
+  const pendIds = new Set(pending.flatMap(x => [x.a.id, x.b.id]));
+  return { moves: moves.filter(m => !pendIds.has(m.id)), pending, playoffs: [po1, po2, po3] };
 }
 
 function applySeasonPromotionRelegation() {
@@ -5344,7 +5353,7 @@ function applySeasonPromotionRelegation() {
     'Devam etmek istiyor musunuz?'
   )) return;
 
-  const { moves } = computeSeasonMoves();
+  const { moves, pending } = computeSeasonMoves();
 
   if (!moves.length) { showToast('Taşınacak oyuncu bulunamadı — puan durumu boş olabilir.', 'err'); return; }
 
@@ -5356,7 +5365,8 @@ function applySeasonPromotionRelegation() {
   saveState(); renderAll(true); renderAdminTable();
 
   const summary = moves.map(m => `• ${m.name}: ${leagueName(m.from)} → ${leagueName(m.to)}`).join('\n');
-  alert(`✅ ${moves.length} oyuncu yeni liglere taşındı:\n\n${summary}`);
+  const pendTxt = pending.length ? `\n\n⏳ Play-off sonucu girilmediği için TAŞINMAYAN oyuncular:\n` + pending.map(x => `• ${x.a.name} (${leagueName(x.a.lg)} 1.) – ${x.b.name} (${leagueName(x.b.lg)} 9.)`).join('\n') : '';
+  alert(`✅ ${moves.length} oyuncu yeni liglere taşındı:\n\n${summary}${pendTxt}`);
   showToast(`${moves.length} oyuncu taşındı — şimdi "Maçları Temizle" ile devam edebilirsin`, 'ok');
 }
 
@@ -8494,10 +8504,13 @@ function buildSeasonBestsHtml(code) {
         <td style="padding:12px 6px;border-bottom:1px solid ${LINE};vertical-align:top">${list(up, '#7ee08a')}</td>
         <td style="padding:12px 6px;border-bottom:1px solid ${LINE};vertical-align:top">${list(down, '#ff9a9a')}</td></tr>`;
     }).join('');
-    if (rowsMv) {
+    const pendShown = mv.pending.filter(x => !code || x.a.lg === code || x.b.lg === code);
+    const pendHtml = pendShown.length ? `<div style="margin-top:14px;padding-top:12px;border-top:1px solid ${LINE}"><div style="font-size:13px;font-weight:800;letter-spacing:0.1em;color:#ffd479;margin-bottom:6px">⏳ PLAY-OFF SONUCU BEKLENİYOR</div>${
+      pendShown.map(x => `<div style="font-size:17px;font-weight:800;color:${TX};line-height:1.5">${esc(x.a.name)} <span style="font-size:13px;color:${SUB};font-weight:700">${leagueName(x.a.lg)} 1.</span> <span style="color:${SUB}">vs</span> ${esc(x.b.name)} <span style="font-size:13px;color:${SUB};font-weight:700">${leagueName(x.b.lg)} 9.</span></div>`).join('')}</div>` : '';
+    if (rowsMv || pendHtml) {
       const th = (t, col) => `<th style="padding:6px;text-align:left;font-size:13px;letter-spacing:0.1em;color:${col};font-weight:800;border-bottom:1px solid ${LINE}">${t}</th>`;
       const noPo = mv.playoffs.some(x => !x);
-      html += panel(`${head('YÜKSELENLER · DÜŞENLER')}<table style="width:100%;border-collapse:collapse"><tr>${th('', ACC)}${th('▲ YÜKSELENLER', '#7ee08a')}${th('▼ DÜŞENLER', '#ff9a9a')}</tr>${rowsMv}</table>${noPo ? `<div style="font-size:13px;color:${SUB};margin-top:8px">Play-off sonuçları eksik: 9. sıradakiler ve play-off kazananları henüz dahil değil.</div>` : ''}`);
+      html += panel(`${head('YÜKSELENLER · DÜŞENLER')}${rowsMv ? `<table style="width:100%;border-collapse:collapse"><tr>${th('', ACC)}${th('▲ YÜKSELENLER', '#7ee08a')}${th('▼ DÜŞENLER', '#ff9a9a')}</tr>${rowsMv}</table>` : ''}${pendHtml}`);
     }
   }
 
