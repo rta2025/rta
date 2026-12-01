@@ -8384,13 +8384,7 @@ function computeSeasonBests(code) {
     .sort((a, b) => b.d - a.d || a.gl - b.gl);
   if (diffs.length) {
     if (diffs[0].d >= 12 && diffs[0].gl === 0) {
-      // Double bagel: hiçbirini gizlemeden, oyuncu başına sayıyla hepsini yaz
-      const per = {};
-      diffs.filter(x => x.d >= 12 && x.gl === 0).forEach(x => { (per[x.m.winner] = per[x.m.winner] || []).push(x.m); });
-      const rows = Object.keys(per).map(id => ({ id: +id, ms: per[id] }))
-        .sort((a, b) => b.ms.length - a.ms.length || nameOf(a.id).localeCompare(nameOf(b.id), 'tr'))
-        .map(r => ({ name: nameOf(r.id), sub: leagueName(r.ms[0].league), big: `${r.ms.length} kez` }));
-      pushExtra('DOUBLE BAGEL (6-0 / 6-0)', rows);
+      // Double bagel listesi görselden kaldırıldı (istek üzerine)
     } else {
       const best = diffs.filter(x => x.d === diffs[0].d && x.gl === diffs[0].gl);
       pushExtra('EN FARKLI SKOR', best.map(x => ({ name: nameOf(x.m.winner), sub: `– ${nameOf(x.m.loser)} · ${leagueName(x.m.league)}`, big: _scoreWinnerView(x.m).replace(/  /g, ' / ') })));
@@ -8515,7 +8509,8 @@ function buildSeasonBestsHtml(code) {
       <div style="font-size:13px;color:${SUB};margin-top:8px">Eşit olan oyuncuların hepsi yazılır, puan durumu sırasıyla.</div>`);
   }
 
-  if (b.lists.length) {
+  // Tüm Ligler görselinde 'orana göre ilk 3' paneli kaldırıldı; tek lig görselinde 'ENLER' paneli durur
+  if (b.lists.length && code) {
     const listHtml = b.lists.map(l => `<div><div style="font-size:14px;font-weight:800;letter-spacing:0.12em;color:${ACC};margin:8px 0 2px">${l.label}</div>${
       l.rows.map((r, i) => `<div style="display:flex;align-items:center;padding:9px 0;border-bottom:1px solid ${LINE}"><div style="width:34px;font-size:20px;font-weight:900;color:${ACC}">${r.rk || i + 1}</div><div style="flex:1;min-width:0;font-size:22px;font-weight:700;color:${TX};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.p.name)}<span style="font-size:14px;color:${SUB};font-weight:600;margin-left:8px">${leagueName(r.p.lg)}</span></div><div style="font-size:24px;font-weight:900;color:${ACC};margin-left:10px">${esc(r.big)}</div></div>`).join('')}</div>`).join('');
     html += panel(`${head(code ? `${scopeLabel.toUpperCase()} · ENLER` : 'TÜM LİGLER · ORANA GÖRE İLK 3')}<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 34px">${listHtml}</div>${code ? '' : `<div style="font-size:13px;color:${SUB};margin-top:8px">Eşitlikte daha çok maç oynayan öne geçer.</div>`}`);
