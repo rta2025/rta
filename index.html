@@ -5271,15 +5271,20 @@ function computeSeasonMoves() {
     l5: getStandings('l5'),
   };
 
-  // Girilmiş play-off sonuçlarından, her tür için EN SON kaydı al
+  // Girilmiş play-off sonuçlarından, her tür için EN SON kaydı al.
+  // ÖNEMLİ: kayıt, o play-off'un BU SEZONKİ iki oyuncusuyla eşleşmiyorsa (ör. geçen sezondan kalma kayıt) sayılmaz.
   const allPlayoffs = loadPlayoffs();
-  function latestPlayoff(type) {
-    const matches = allPlayoffs.filter(p => p.matchType === type);
+  const _nk = t => String(t || '').trim().toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
+  function latestPlayoff(type, a, b) {
+    if (!a || !b) return null;
+    const want = [_nk(a.name), _nk(b.name)].sort().join('|');
+    const matches = allPlayoffs.filter(p => p.matchType === type &&
+      [_nk(p.playerA || p.winner), _nk(p.playerB || p.loser)].sort().join('|') === want);
     return matches.length ? matches[matches.length - 1] : null;
   }
-  const po1 = latestPlayoff(1); // 3.Lig 1. vs Süper Lig 9.  → kazanan Süper Lig'e girer
-  const po2 = latestPlayoff(2); // 4.Lig 1. vs 2.Lig 9.      → kazanan 2. Lig'e girer
-  const po3 = latestPlayoff(3); // 5.Lig 1. vs 3.Lig 9.      → kazanan 3. Lig'e girer
+  const po1 = latestPlayoff(1, standings.l3[0], standings.super[8]); // 3.Lig 1. vs Süper Lig 9.  → kazanan Süper Lig'e girer
+  const po2 = latestPlayoff(2, standings.l4[0], standings.l2[8]);    // 4.Lig 1. vs 2.Lig 9.      → kazanan 2. Lig'e girer
+  const po3 = latestPlayoff(3, standings.l5[0], standings.l3[8]);    // 5.Lig 1. vs 3.Lig 9.      → kazanan 3. Lig'e girer
 
   const moves = []; // {id, name, from, to}
   function addMove(standingPlayer, from, to) {
