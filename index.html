@@ -2038,6 +2038,7 @@ body.light-mode .rc2{--rc-card:#eef3fc;--rc-card2:#e3ebf8;--rc-line:#c6d4ec;--rc
 .rc2-tieh{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;font-size:12px;font-weight:700;color:var(--rc-lose)}
 .rc2-tieh .win{color:var(--rc-txt)}.rc2-tieh b{color:var(--rc-acc);font-size:15px}
 #archived-poster-box input[type=text]{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font-size:12px;font-family:inherit}
+body.hc-wait .page { visibility: hidden; }
 </style>
 
 <!-- Supabase SDK -->
@@ -9837,6 +9838,22 @@ try {
     showPage('galeri'); // yönetici açılış sayfasını Turnuvalar yaptı (son sayfa yerine)
   } else if (lastPage && lastPage !== 'puan' && lastPage !== 'skor' && lastPage !== 'yonetim') {
     showPage(lastPage);
+  }
+
+  // Bu cihazda açılış ayarı hiç alınmamışsa (ilk ziyaret): yanlış sayfa görünüp sonra değişmesin diye
+  // sayfa içeriğini, ayar sunucudan gelene kadar (en fazla ~1.5 sn) gizle.
+  if (!hashPage && !localStorage.getItem('rta_home_config') && window._sbReady && window._sb) {
+    document.body.classList.add('hc-wait');
+    const done = () => document.body.classList.remove('hc-wait');
+    const timer = setTimeout(done, 1500);
+    window._sb.from('meta').select('home_config').eq('id', 1).single().then(({ data }) => {
+      clearTimeout(timer);
+      const cfg = data && data.home_config && data.home_config.page ? data.home_config : { page: 'puan' };
+      localStorage.setItem('rta_home_config', JSON.stringify(cfg));
+      renderHomeConfig();
+      if (cfg.page === 'galeri' && !window._userNavigated) showPage('galeri');
+      done();
+    }).catch(() => { clearTimeout(timer); done(); });
   }
 } catch(e) { console.error('Son sayfa geri yükleme hatası:', e); }
 // Turnuva popup'ı devre dışı
