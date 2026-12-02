@@ -2714,6 +2714,20 @@ body.light-mode .rc2{--rc-card:#eef3fc;--rc-card2:#e3ebf8;--rc-line:#c6d4ec;--rc
     </div>
   </div>
 
+  <div class="sec-title" style="margin-top:28px">Açılış Sayfası</div>
+  <div class="card" style="padding:14px;margin-bottom:16px">
+    <div style="font-size:12.5px;color:var(--text-dim);margin-bottom:10px">Siteye adressiz giren herkes bu sayfayı görür. "Turnuvalar" seçilince Turnuvalar sekmesinde durum kartı, Puan Durumu'nda da turnuva şeridi çıkar.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+      <button id="hc-btn-puan" type="button" onclick="setHomePageChoice('puan')" style="text-align:center;padding:12px;border-radius:10px;background:transparent;cursor:pointer;font-size:14px">Puan Durumu</button>
+      <button id="hc-btn-galeri" type="button" onclick="setHomePageChoice('galeri')" style="text-align:center;padding:12px;border-radius:10px;background:transparent;cursor:pointer;font-size:14px">🏆 Turnuvalar</button>
+    </div>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">Turnuva kartı başlığı</div>
+    <input type="text" id="hc-title" maxlength="60" placeholder="Takımlar belli oldu" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);margin-bottom:10px;box-sizing:border-box">
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">Kart metni</div>
+    <textarea id="hc-text" maxlength="220" rows="2" placeholder="18 takım, 6 grup. Grup maçları 3 Aralık'ta başlıyor." style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);margin-bottom:12px;box-sizing:border-box;font-family:inherit"></textarea>
+    <button class="btn btn-blue" type="button" onclick="saveHomeConfig()" style="width:100%">💾 Kaydet</button>
+  </div>
+
   <div class="sec-title" style="margin-top:28px">Sezon Sayacı</div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
     <label style="font-size:0.85rem;color:var(--text-dim)">Sezon bitiş tarihi:</label>
@@ -3381,6 +3395,9 @@ async function loadFromSupabase() {
       if (meta.season_dates && meta.season_dates.end) localStorage.setItem('rta_season_dates', JSON.stringify(meta.season_dates));
       else if ('season_dates' in meta) localStorage.removeItem('rta_season_dates');
       try { if (window._cdUpdate) window._cdUpdate(); fillSeasonEndInput(); } catch(e) {}
+      if (meta.home_config && meta.home_config.page) localStorage.setItem('rta_home_config', JSON.stringify(meta.home_config));
+      else if ('home_config' in meta) localStorage.removeItem('rta_home_config');
+      try { renderHomeConfig(); } catch(e) {}
       if (meta.team_tournament) localStorage.setItem('rta_team_tournament', JSON.stringify(meta.team_tournament));
       else if ('team_tournament' in meta) localStorage.removeItem('rta_team_tournament');
       if (meta.tournament_info) localStorage.setItem('rta_tournament_info', JSON.stringify(meta.tournament_info));
@@ -4794,6 +4811,75 @@ function initCountdown() {
   window._cdUpdate = update;
   update();
   setInterval(update, 60000);
+}
+
+// ═══════════════════════════════════════════════════
+// AÇILIŞ SAYFASI (Puan Durumu / Turnuvalar) + Turnuva şeridi
+// ═══════════════════════════════════════════════════
+function getHomeConfig() {
+  try {
+    const c = JSON.parse(localStorage.getItem('rta_home_config') || 'null');
+    if (c && (c.page === 'galeri' || c.page === 'puan')) return c;
+  } catch(e) {}
+  return { page: 'puan', title: '', text: '' };
+}
+
+function renderHomeConfig() {
+  const cfg = getHomeConfig();
+  const on = cfg.page === 'galeri';
+  const esc = t => String(t == null ? '' : t).replace(/[<>&"]/g, '');
+
+  // Turnuvalar sekmesindeki durum kartı
+  let band = document.getElementById('cup-band');
+  const hero = document.querySelector('#page-galeri .hero');
+  if (on && hero) {
+    if (!band) { band = document.createElement('div'); band.id = 'cup-band'; hero.insertAdjacentElement('afterend', band); }
+    band.style.cssText = 'margin:0 0 16px;border-radius:16px;padding:16px 16px 14px;background:linear-gradient(135deg,rgba(240,192,64,.18),rgba(93,201,93,.10));border:1px solid rgba(240,192,64,.45)';
+    band.innerHTML = `<div style="font-size:11px;font-weight:800;letter-spacing:1.3px;color:#f0c040">🏆 RİZE CUP 3 · GÜNCEL DURUM</div>
+      ${cfg.title ? `<div style="font-family:Oswald,sans-serif;font-size:22px;margin:6px 0 4px;color:var(--text)">${esc(cfg.title)}</div>` : ''}
+      ${cfg.text ? `<div style="font-size:13px;color:var(--text-dim);line-height:1.5">${esc(cfg.text)}</div>` : ''}
+      <div style="margin-top:12px"><button onclick="var t=document.getElementById('team-tournament-section');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})" style="background:var(--accent);color:#000;font-weight:700;font-size:13px;padding:8px 14px;border-radius:10px;border:none;cursor:pointer">Takımları gör ↓</button></div>`;
+  } else if (band) band.remove();
+
+  // Puan Durumu sayfasının üstündeki şerit
+  let strip = document.getElementById('cup-strip');
+  const pp = document.getElementById('page-puan');
+  if (on && pp) {
+    if (!strip) { strip = document.createElement('div'); strip.id = 'cup-strip'; pp.insertAdjacentElement('afterbegin', strip); }
+    strip.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:11px 14px;border-radius:12px;background:rgba(240,192,64,.12);border:1px solid rgba(240,192,64,.4);cursor:pointer';
+    strip.onclick = () => showPage('galeri');
+    strip.innerHTML = '<span style="font-size:13.5px;font-weight:700;color:var(--text)">🏆 Rize Cup 3 devam ediyor</span><span style="font-size:13px;font-weight:700;color:#f0c040;white-space:nowrap">Turnuvaya git →</span>';
+  } else if (strip) strip.remove();
+
+  // Yönetim ayar kutusunu doldur
+  const t = document.getElementById('hc-title'), x = document.getElementById('hc-text');
+  if (t && document.activeElement !== t) t.value = cfg.title || '';
+  if (x && document.activeElement !== x) x.value = cfg.text || '';
+  const bp = document.getElementById('hc-btn-puan'), bg = document.getElementById('hc-btn-galeri');
+  if (bp && bg) {
+    const sel = (el, a) => { el.style.border = a ? '2px solid var(--accent)' : '1px solid var(--border)'; el.style.background = a ? 'rgba(93,201,93,.12)' : 'transparent'; el.style.color = a ? 'var(--accent)' : 'var(--text-dim)'; el.style.fontWeight = a ? '800' : '600'; };
+    sel(bp, !on); sel(bg, on);
+  }
+}
+
+function setHomePageChoice(page) {
+  const cfg = getHomeConfig(); cfg.page = page;
+  localStorage.setItem('rta_home_config', JSON.stringify(cfg));
+  renderHomeConfig();
+}
+
+function saveHomeConfig() {
+  const cfg = getHomeConfig();
+  cfg.title = (document.getElementById('hc-title') || {}).value || '';
+  cfg.text = (document.getElementById('hc-text') || {}).value || '';
+  localStorage.setItem('rta_home_config', JSON.stringify(cfg));
+  renderHomeConfig();
+  if (!window._sbAdmin) { showToast('Kaydedildi (sadece bu cihazda)', 'ok'); return; }
+  window._sbAdmin.from('meta').update({ home_config: cfg }).eq('id', 1)
+    .then(r => {
+      if (r && r.error) showToast('Sunucuya kaydedilemedi: SQL satırını çalıştırdın mı?', 'err');
+      else showToast('Açılış sayfası kaydedildi', 'ok');
+    });
 }
 
 function saveSeasonEnd() {
@@ -6778,6 +6864,7 @@ function showPage(name) {
   document.querySelectorAll('.nav-btn').forEach((b, i) =>
     b.classList.toggle('active', pages[i] === name));
 
+  try { renderHomeConfig(); } catch(e) {}
   if (name === 'skor')       { updatePlayerDropdowns(); document.getElementById('mdate').value = new Date().toISOString().split('T')[0]; }
   if (name === 'sonuclar')   { renderResults(); }
   if (name === 'arsiv')      { renderArchive(); renderTournamentArchive(); }
@@ -9746,6 +9833,8 @@ try {
 
   if (hashPage && !(!isLoggedIn() && (hashPage === 'skor' || hashPage === 'yonetim'))) {
     showPage(hashPage);
+  } else if (getHomeConfig().page === 'galeri') {
+    showPage('galeri'); // yönetici açılış sayfasını Turnuvalar yaptı (son sayfa yerine)
   } else if (lastPage && lastPage !== 'puan' && lastPage !== 'skor' && lastPage !== 'yonetim') {
     showPage(lastPage);
   }
@@ -9763,12 +9852,20 @@ window.addEventListener('hashchange', () => {
   }
 });
 
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.nav-btn')) window._userNavigated = true; }, true);
+
 async function initSupabase() {
   if (!window._sbReady) { setConnected(false); return; }
   setConnected(false);
   initAuth(); // Supabase Auth oturumunu geri yükle / dinle
   const loaded = await loadFromSupabase();
   if (loaded) {
+    // Sunucudaki açılış ayarı yerel kayıttan farklıysa ve kullanıcı henüz gezinmediyse açılış sayfasını uygula
+    try {
+      const noHash = !URL_SLUGS_TO_PAGE[window.location.hash.replace('#', '')];
+      const act = document.querySelector('.page.active');
+      if (!window._userNavigated && noHash && getHomeConfig().page === 'galeri' && act && act.id === 'page-puan') showPage('galeri');
+    } catch(e) {}
     renderAll(true);
     setConnected(true);
   }
