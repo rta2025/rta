@@ -9081,13 +9081,13 @@ async function ttDownloadImage() {
   if (!tt) { showToast('Henüz takım girilmemiş', 'err'); return; }
   showToast('Görsel hazırlanıyor... ⏳', 'ok');
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:-9999px;top:0;width:480px;padding:18px 14px 14px;background:#0d120d;color:var(--text);font-family:inherit';
+  box.style.cssText = 'position:fixed;left:-9999px;top:0;width:940px;padding:22px 20px 16px;background:#0d120d;color:var(--text);font-family:inherit';
   const groups = [0, 1, 2, 3, 4, 5].map(g => ttGroupHtml(tt, g, false).replace(/<details[\s\S]*?<\/details>/, '')).join('');
-  box.innerHTML = `<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800">RTA TAKIM TURNUVASI</div><div style="font-size:26px;font-weight:900;margin-top:2px">🏆 ${_ttEsc(tt.name || 'Rize Cup 3')}</div></div>${groups}<div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.08em;color:var(--text-dim);padding:2px 4px"><span>Rize Tenis Akademisi</span><span>rtaligleri.com</span></div>`;
+  box.innerHTML = `<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800">RTA TAKIM TURNUVASI</div><div style="font-size:26px;font-weight:900;margin-top:2px">🏆 ${_ttEsc(tt.name || 'Rize Cup 3')}</div></div><div class="tt-cap-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start">${groups}</div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;letter-spacing:.08em;color:var(--text-dim);padding:2px 4px"><span>Rize Tenis Akademisi</span><span>rtaligleri.com</span></div>`;
   document.body.appendChild(box);
   try {
     await new Promise(r => requestAnimationFrame(r));
-    const canvas = await html2canvas(box, { backgroundColor: '#0d120d', scale: 3, useCORS: true });
+    const canvas = await html2canvas(box, { backgroundColor: '#0d120d', scale: 2, useCORS: true });
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
     if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
     const fileName = 'RTA-Rize-Cup-3-Gruplar.png';
