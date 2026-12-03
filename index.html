@@ -9073,6 +9073,36 @@ function ttKoHtml(tt, admin) {
     </div></div>`;
 }
 
+// Gruplar ve puan durumu: sitede göründüğü haliyle görsel (fikstür detayları hariç)
+async function ttDownloadImage() {
+  if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
+  await ttSync(false);
+  const tt = ttLoad();
+  if (!tt) { showToast('Henüz takım girilmemiş', 'err'); return; }
+  showToast('Görsel hazırlanıyor... ⏳', 'ok');
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-9999px;top:0;width:480px;padding:18px 14px 14px;background:#0d120d;color:var(--text);font-family:inherit';
+  const groups = [0, 1, 2, 3, 4, 5].map(g => ttGroupHtml(tt, g, false).replace(/<details[\s\S]*?<\/details>/, '')).join('');
+  box.innerHTML = `<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800">RTA TAKIM TURNUVASI</div><div style="font-size:26px;font-weight:900;margin-top:2px">🏆 ${_ttEsc(tt.name || 'Rize Cup 3')}</div></div>${groups}<div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.08em;color:var(--text-dim);padding:2px 4px"><span>Rize Tenis Akademisi</span><span>rtaligleri.com</span></div>`;
+  document.body.appendChild(box);
+  try {
+    await new Promise(r => requestAnimationFrame(r));
+    const canvas = await html2canvas(box, { backgroundColor: '#0d120d', scale: 3, useCORS: true });
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
+    const fileName = 'RTA-Rize-Cup-3-Gruplar.png';
+    if (navigator.share && navigator.canShare) {
+      const file = new File([blob], fileName, { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'Rize Cup 3 Gruplar' }).then(() => showToast('Paylaşım açıldı! 📤', 'ok')).catch(() => fallbackDownload(blob, fileName));
+        return;
+      }
+    }
+    fallbackDownload(blob, fileName);
+  } catch (e) { console.error(e); showToast('Görsel oluşturulamadı', 'err'); }
+  finally { box.remove(); }
+}
+
 function renderTeamTournament() {
   const el = document.getElementById('team-tournament-section');
   if (!el) return;
@@ -9090,7 +9120,7 @@ function renderTeamTournament() {
   el.innerHTML = `<div class="tt-wrap">
     <datalist id="tt-players">${names}</datalist>
     <div class="tt-hero"><div><div style="font-size:1.1rem;font-weight:900">🏆 Gruplar ve Maç Sonuçları</div><div style="font-size:12px;color:var(--text-dim);margin-top:3px">54 oyuncu · 18 takım · 6 grup · her eşleşme 2 tekler + 1 çiftler</div></div>
-      <div style="display:flex;gap:6px;flex-shrink:0"><button class="tt-btn" onclick="ttSync(true);showToast('Güncellendi','ok')">🔄</button>${admin ? `<button class="tt-btn" style="color:#ff8888;border-color:rgba(224,85,85,.4)" onclick="ttReset()">Sıfırla</button>` : ''}</div></div>
+      <div style="display:flex;gap:6px;flex-shrink:0"><button class="tt-btn" onclick="ttSync(true);showToast('Güncellendi','ok')">🔄</button><button class="tt-btn" onclick="ttDownloadImage()">📸 Görsel</button>${admin ? `<button class="tt-btn" style="color:#ff8888;border-color:rgba(224,85,85,.4)" onclick="ttReset()">Sıfırla</button>` : ''}</div></div>
     ${startBtn}${pendingNote}
     ${[0, 1, 2, 3, 4, 5].map(g => ttGroupHtml(tt, g, admin)).join('')}
     ${ttKoHtml(tt, admin)}
