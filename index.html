@@ -8392,6 +8392,18 @@ function downloadLeadersImage() {
 
 
 // Hazır görseli ekranda göster: kullanıcı dokunuşuyla Paylaş / İndir (Safari, asenkron işlem sonrası paylaşımı engelliyor)
+// Önce doğrudan paylaşım menüsü (diğer görseller gibi); olmazsa önizleme penceresi
+async function shareImageDirect(blob, fileName, title) {
+  try {
+    const file = new File([blob], fileName, { type: 'image/png' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title });
+      showToast('Paylaşım açıldı! 📤', 'ok');
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  showImageSheet(blob, fileName, title);
+}
 function showImageSheet(blob, fileName, title) {
   const old = document.getElementById('img-sheet'); if (old) old.remove();
   const url = URL.createObjectURL(blob);
@@ -9086,7 +9098,7 @@ function ttTeamCardHtml(tt, t, admin) {
       ${[1, 2, 3].map(n => `<div class="tt-pl"><span class="tt-no">${n}</span><input type="text" class="finput tt-pl-in" id="ttp-${t.id}-${n}" data-saved="${_ttEsc(t.p[n - 1])}" autocomplete="off" placeholder="oyuncu seç / yaz" value="${_ttEsc(t.p[n - 1])}" onfocus="ttSuggest(this)" oninput="ttMarkDirty('${t.id}');ttSuggest(this)" onblur="ttSuggestHideSoon()"></div>`).join('')}
       <button class="tt-btn" id="ttsave-${t.id}" style="margin-top:6px;width:100%" onclick="ttSaveTeam('${t.id}')">💾 Kaydet</button></div>`;
   }
-  return `<div class="tt-team"><div class="tt-tn">${_ttEsc(t.name)}</div>
+  return `<div class="tt-team"><div class="tt-tn" style="display:flex;justify-content:space-between;align-items:center;gap:4px"><span>${_ttEsc(t.name)}</span><button class="tt-btn no-capture" style="padding:1px 6px;font-size:11px" onclick="ttDownloadTeamImage('${t.id}')">📸</button></div>
     ${[1, 2, 3].map(n => `<div class="tt-pl"><span class="tt-no">${n}</span><span class="${t.p[n - 1] ? '' : 'tt-empty'}">${t.p[n - 1] ? _ttEsc(t.p[n - 1]) : '—'}</span></div>`).join('')}</div>`;
 }
 
@@ -9247,7 +9259,7 @@ async function mcDownloadImage(date) {
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
     if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
     const fileName = `RTA-Rize-Cup-3-Mac-Programi-${date}.png`;
-    showImageSheet(blob, fileName, 'Rize Cup 3 Maç Programı');
+    shareImageDirect(blob, fileName, 'Rize Cup 3 Maç Programı');
   } catch (e) { console.error(e); showToast('Görsel oluşturulamadı', 'err'); }
   finally { box.remove(); }
 }
@@ -9300,11 +9312,41 @@ function renderMatchCalendar() {
   Object.keys(keep).forEach(id => { const i = document.getElementById(id); if (i) i.value = keep[id]; });
 }
 
+// Takım görseli: oyuncular + grup puan durumu + takımın eşleşmeleri/sonuçları
+async function ttDownloadTeamImage(id) {
+  if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
+  const tt = ttLoad();
+  const team = tt && ttTeam(tt, id);
+  if (!team) { showToast('Takım bulunamadı', 'err'); return; }
+  showToast('Görsel hazırlanıyor... ⏳', 'ok');
+  const gi = tt.teams.findIndex(t => t.id === id) / 3 | 0;
+  const tbl = ttGroupTable(tt, gi);
+  const rows = tbl.list.map((r, i) => `<tr style="${r.id === id ? 'background:rgba(240,192,64,.12);font-weight:800' : ''}"><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gd > 0 ? '+' : ''}${r.gd}</td><td><b>${r.pts}</b></td></tr>`).join('');
+  const ties = ttGroupTies(tt, gi).filter(t => t.a === id || t.b === id).map(t => ttTieHtml(tt, t, false)).join('');
+  const players = [1, 2, 3].map(n => `<div class="tt-pl" style="font-size:16px;padding:6px 0"><span class="tt-no" style="width:22px;height:22px;font-size:12px">${n}</span><span>${team.p[n - 1] ? _ttEsc(team.p[n - 1]) : '—'}</span></div>`).join('');
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-9999px;top:0;width:500px;padding:22px 20px 16px;background:#0d120d;color:var(--text);font-family:inherit';
+  box.innerHTML = `<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800">RTA TAKIM TURNUVASI · GRUP ${TT_LETTERS[gi]}</div><div style="font-size:26px;font-weight:900;margin-top:2px">🏆 Rize Cup 3</div></div>
+    <div class="tt-group"><div class="tt-gh"><span style="font-size:18px;color:var(--gold)">${_ttEsc(team.name)}</span></div>
+      <div style="padding:8px 16px">${players}</div>
+      <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>M</th><th>G</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table>
+      <div style="padding:6px 14px 10px">${ties}</div></div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.08em;color:var(--text-dim);padding:10px 4px 0"><span>Rize Tenis Akademisi</span><span>rtaligleri.com</span></div>`;
+  document.body.appendChild(box);
+  try {
+    await new Promise(r => requestAnimationFrame(r));
+    const canvas = await html2canvas(box, { backgroundColor: '#0d120d', scale: 3, useCORS: true });
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
+    shareImageDirect(blob, `RTA-Rize-Cup-3-${team.name.replace(/\s+/g, '-')}.png`, team.name);
+  } catch (e) { console.error(e); showToast('Görsel oluşturulamadı', 'err'); }
+  finally { box.remove(); }
+}
+
 // Gruplar ve puan durumu: sitede göründüğü haliyle görsel (fikstür detayları hariç)
 async function ttDownloadImage(only) {
   if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
-  await Promise.race([ttSync(false), new Promise(r => setTimeout(r, 1500))]);
-  const tt = ttLoad();
+  const tt = ttLoad();   // veri sayfa açılırken zaten güncelleniyor; beklemek paylaşım iznini kaçırıyor
   if (!tt) { showToast('Henüz takım girilmemiş', 'err'); return; }
   showToast('Görsel hazırlanıyor... ⏳', 'ok');
   const single = Number.isInteger(only);
@@ -9319,7 +9361,7 @@ async function ttDownloadImage(only) {
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
     if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
     const fileName = single ? `RTA-Rize-Cup-3-Grup-${TT_LETTERS[only]}.png` : 'RTA-Rize-Cup-3-Gruplar.png';
-    showImageSheet(blob, fileName, 'Rize Cup 3 Gruplar');
+    shareImageDirect(blob, fileName, 'Rize Cup 3 Gruplar');
   } catch (e) { console.error(e); showToast('Görsel oluşturulamadı', 'err'); }
   finally { box.remove(); }
 }
