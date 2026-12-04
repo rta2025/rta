@@ -9096,7 +9096,7 @@ function ttTeamCardHtml(tt, t, admin) {
   if (admin) {
     return `<div class="tt-team"><input type="text" class="finput tt-name-in" id="ttn-${t.id}" data-saved="${_ttEsc(t.name)}" value="${_ttEsc(t.name)}" oninput="ttMarkDirty('${t.id}')">
       ${[1, 2, 3].map(n => `<div class="tt-pl"><span class="tt-no">${n}</span><input type="text" class="finput tt-pl-in" id="ttp-${t.id}-${n}" data-saved="${_ttEsc(t.p[n - 1])}" autocomplete="off" placeholder="oyuncu seç / yaz" value="${_ttEsc(t.p[n - 1])}" onfocus="ttSuggest(this)" oninput="ttMarkDirty('${t.id}');ttSuggest(this)" onblur="ttSuggestHideSoon()"></div>`).join('')}
-      <button class="tt-btn" id="ttsave-${t.id}" style="margin-top:6px;width:100%" onclick="ttSaveTeam('${t.id}')">💾 Kaydet</button></div>`;
+      <div style="display:flex;gap:6px;margin-top:6px"><button class="tt-btn" id="ttsave-${t.id}" style="flex:1" onclick="ttSaveTeam('${t.id}')">💾 Kaydet</button><button class="tt-btn" onclick="ttDownloadTeamImage('${t.id}')">📸 Görsel</button></div></div>`;
   }
   return `<div class="tt-team"><div class="tt-tn" style="display:flex;justify-content:space-between;align-items:center;gap:4px"><span>${_ttEsc(t.name)}</span><button class="tt-btn no-capture" style="padding:1px 6px;font-size:11px" onclick="ttDownloadTeamImage('${t.id}')">📸</button></div>
     ${[1, 2, 3].map(n => `<div class="tt-pl"><span class="tt-no">${n}</span><span class="${t.p[n - 1] ? '' : 'tt-empty'}">${t.p[n - 1] ? _ttEsc(t.p[n - 1]) : '—'}</span></div>`).join('')}</div>`;
