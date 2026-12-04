@@ -2039,6 +2039,18 @@ body.light-mode .rc2{--rc-card:#eef3fc;--rc-card2:#e3ebf8;--rc-line:#c6d4ec;--rc
 .rc2-tieh .win{color:var(--rc-txt)}.rc2-tieh b{color:var(--rc-acc);font-size:15px}
 #archived-poster-box input[type=text]{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font-size:12px;font-family:inherit}
 body.hc-wait .page { visibility: hidden; }
+.mc-wrap { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:14px; }
+.mc-day { background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-top:8px; }
+.mc-day.today { border-color:var(--gold); }
+.mc-dh { display:flex; justify-content:space-between; align-items:center; font-weight:800; font-size:13px; color:var(--accent); margin-bottom:4px; }
+.mc-today { background:var(--gold); color:#111; font-size:9px; font-weight:900; padding:1px 6px; border-radius:6px; }
+.mc-row { display:flex; gap:10px; align-items:center; padding:7px 0; border-top:1px dashed var(--border); }
+.mc-time { width:62px; flex-shrink:0; font-weight:800; font-size:12.5px; color:var(--gold); line-height:1.2; }
+.mc-time small { font-size:10px; color:var(--text-dim); font-weight:600; }
+.mc-pl { flex:1; font-size:13px; line-height:1.35; min-width:0; }
+.mc-b { font-size:9px; font-weight:800; padding:2px 6px; border-radius:6px; background:var(--surface3); color:var(--accent); margin-left:6px; white-space:nowrap; }
+.mc-b.c { color:var(--gold); }
+
 </style>
 
 <!-- Supabase SDK -->
@@ -2803,6 +2815,9 @@ body.hc-wait .page { visibility: hidden; }
   <!-- AKTİF TURNUVA KARTI (dinamik) -->
   <div id="active-tournament-card"></div>
 
+  <!-- Maç takvimi (Rize Cup 3) -->
+  <div id="match-calendar-section"></div>
+
   <!-- Takım turnuvası (Rize Cup 3) -->
   <div id="team-tournament-section"></div>
 
@@ -3399,6 +3414,9 @@ async function loadFromSupabase() {
       if (meta.home_config && meta.home_config.page) localStorage.setItem('rta_home_config', JSON.stringify(meta.home_config));
       else if ('home_config' in meta) localStorage.removeItem('rta_home_config');
       try { renderHomeConfig(); } catch(e) {}
+      if (Array.isArray(meta.match_calendar)) localStorage.setItem('rta_match_calendar', JSON.stringify(meta.match_calendar));
+      else if ('match_calendar' in meta) localStorage.removeItem('rta_match_calendar');
+      try { renderMatchCalendar(); } catch(e) {}
       if (meta.team_tournament) localStorage.setItem('rta_team_tournament', JSON.stringify(meta.team_tournament));
       else if ('team_tournament' in meta) localStorage.removeItem('rta_team_tournament');
       if (meta.tournament_info) localStorage.setItem('rta_tournament_info', JSON.stringify(meta.tournament_info));
@@ -6877,7 +6895,7 @@ function showPage(name) {
   if (name === 'skor')       { updatePlayerDropdowns(); document.getElementById('mdate').value = new Date().toISOString().split('T')[0]; }
   if (name === 'sonuclar')   { renderResults(); }
   if (name === 'arsiv')      { renderArchive(); renderTournamentArchive(); }
-  if (name === 'galeri')     { renderGaleri(); renderTournamentMatchups(); renderBracket(); renderActiveTournamentCard(); renderTeamTournament(); ttSync(true); }
+  if (name === 'galeri')     { renderGaleri(); renderTournamentMatchups(); renderBracket(); renderActiveTournamentCard(); renderMatchCalendar(); mcSync(); renderTeamTournament(); ttSync(true); }
   if (name === 'blog')       { renderBlogPosts(); }
   if (name === 'ranking')    { renderRanking(); }
   if (name === 'istatistik') { renderStats(); }
@@ -9049,7 +9067,7 @@ function ttGroupHtml(tt, g, admin) {
   const tbl = ttGroupTable(tt, g);
   const open = _ttOpen['g' + g] ? 'open' : '';
   const rows = tbl.list.map((r, i) => `<tr class="${tbl.complete && i < 2 ? 'tt-q' : ''}"><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gd > 0 ? '+' : ''}${r.gd}</td><td><b>${r.pts}</b></td></tr>`).join('');
-  return `<div class="tt-group"><div class="tt-gh"><span>GRUP ${TT_LETTERS[g]}</span><span style="font-weight:600;opacity:.8;font-size:11px">${tbl.done}/${tbl.total} maç oynandı</span></div>
+  return `<div class="tt-group"><div class="tt-gh"><span>GRUP ${TT_LETTERS[g]}</span><span style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;opacity:.8;font-size:11px">${tbl.done}/${tbl.total} maç oynandı</span><button class="tt-btn no-capture" style="padding:2px 8px" onclick="ttDownloadImage(${g})">📸</button></span></div>
     <div class="tt-teams${admin ? ' tt-teams-admin' : ''}">${ids.map(id => ttTeamCardHtml(tt, ttTeam(tt, id), admin)).join('')}</div>
     <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>M</th><th>G</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table>
     <details ${open} ontoggle="_ttOpen['g${g}']=this.open"><summary>Fikstür ve sonuçlar</summary>
@@ -9082,24 +9100,169 @@ function ttKoHtml(tt, admin) {
     </div></div>`;
 }
 
+// ═══════════════════════════════════════════════════
+// MAÇ TAKVİMİ (Rize Cup 3): tarih · saat · oyuncular — herkes görür, yönetici düzenler
+// ═══════════════════════════════════════════════════
+const MC_KEY = 'rta_match_calendar';
+const MC_MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const MC_DAYS = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+let _mcEdit = null;
+function mcLoad() { try { const a = JSON.parse(localStorage.getItem(MC_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+function mcSaveLocal(list) { localStorage.setItem(MC_KEY, JSON.stringify(list)); }
+function mcPush(list) {
+  mcSaveLocal(list);
+  if (window._sbAdmin) {
+    window._sbAdmin.from('meta').update({ match_calendar: list }).eq('id', 1)
+      .then(({ error }) => { if (error) showToast('Takvim kaydedilemedi: ' + error.message + ' (Supabase sütunu eksik olabilir)', 'err'); });
+  }
+}
+async function mcFetchRemote() {
+  const c = window._sbAdmin || window._sb;
+  if (!c) return null;
+  try {
+    const { data, error } = await c.from('meta').select('match_calendar').eq('id', 1).single();
+    if (error) return null;
+    return Array.isArray(data && data.match_calendar) ? data.match_calendar : [];
+  } catch (e) { return null; }
+}
+async function mcSync() {
+  const r = await mcFetchRemote();
+  if (r) { mcSaveLocal(r); renderMatchCalendar(); }
+}
+// Her değişiklik en güncel veri üzerine uygulanır
+async function mcMutate(fn, okMsg) {
+  if (!isLoggedIn()) return;
+  const r = await mcFetchRemote();
+  const list = r || mcLoad();
+  fn(list);
+  list.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  mcPush(list);
+  _mcEdit = null;
+  renderMatchCalendar();
+  if (okMsg) showToast(okMsg, 'ok');
+}
+const _mcEsc = t => String(t == null ? '' : t).replace(/[<>&"]/g, '');
+const _mcIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function mcDayLabel(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return `${d} ${MC_MONTHS[m - 1]} ${MC_DAYS[dt.getDay()]}`;
+}
+function mcNormTime(t) {
+  const m = String(t || '').trim().match(/^(\d{1,2})[:.](\d{2})(?:\s*[-–]\s*(\d{1,2})[:.](\d{2}))?$/);
+  if (!m) return null;
+  const f = (h, mi) => String(h).padStart(2, '0') + ':' + mi;
+  return f(m[1], m[2]) + (m[3] ? '–' + f(m[3], m[4]) : '');
+}
+function mcAdd() {
+  const date = document.getElementById('mc-date').value;
+  const time = mcNormTime(document.getElementById('mc-time').value);
+  const text = document.getElementById('mc-text').value.trim();
+  if (!date) { showToast('Tarih seçin', 'err'); return; }
+  if (!time) { showToast('Saat girin (örn. 14:00 veya 14:00-15:30)', 'err'); return; }
+  if (!text) { showToast('Oyuncuları yazın', 'err'); return; }
+  mcMutate(l => l.push({ id: Date.now() + Math.floor(Math.random() * 1000), date, time, text }), 'Maç eklendi ✅');
+}
+function mcEditStart(id) { _mcEdit = id; renderMatchCalendar(); }
+function mcEditCancel() { _mcEdit = null; renderMatchCalendar(); }
+function mcEditSave(id) {
+  const date = document.getElementById('mce-date').value;
+  const time = mcNormTime(document.getElementById('mce-time').value);
+  const text = document.getElementById('mce-text').value.trim();
+  if (!date || !time || !text) { showToast('Tarih, saat ve oyuncular dolu olmalı', 'err'); return; }
+  mcMutate(l => { const m = l.find(x => x.id === id); if (m) { m.date = date; m.time = time; m.text = text; } }, 'Güncellendi ✅');
+}
+function mcDelete(id) {
+  if (!confirm('Bu maç takvimden silinsin mi?')) return;
+  mcMutate(l => { const i = l.findIndex(x => x.id === id); if (i >= 0) l.splice(i, 1); }, 'Silindi');
+}
+// Toplu giriş: "5 Aralık" gibi gün satırı, altında "11:00-12:30 Oyuncu - Oyuncu" satırları
+function mcBulk() {
+  const raw = document.getElementById('mc-bulk').value;
+  const year = new Date().getFullYear();
+  let cur = null; const out = []; let bad = 0;
+  raw.split('\n').map(x => x.trim()).filter(Boolean).forEach(line => {
+    const dm = line.match(/^(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)/);
+    const mi = dm ? MC_MONTHS.findIndex(n => n.toLocaleLowerCase('tr-TR') === dm[2].toLocaleLowerCase('tr-TR')) : -1;
+    if (dm && mi >= 0 && !/^\d{1,2}[:.]\d{2}/.test(line)) { cur = `${year}-${String(mi + 1).padStart(2, '0')}-${String(dm[1]).padStart(2, '0')}`; return; }
+    const tm = line.match(/^(\d{1,2}[:.]\d{2}(?:\s*[-–]\s*\d{1,2}[:.]\d{2})?)\s+(.+)$/);
+    const t = tm && mcNormTime(tm[1]);
+    if (!cur || !t) { bad++; return; }
+    out.push({ id: Date.now() + out.length + Math.floor(Math.random() * 100000), date: cur, time: t, text: tm[2].trim() });
+  });
+  if (!out.length) { showToast('Okunabilir maç satırı bulunamadı', 'err'); return; }
+  if (!confirm(`${out.length} maç eklenecek${bad ? ` (${bad} satır okunamadı)` : ''}. Devam edilsin mi?`)) return;
+  mcMutate(l => out.forEach(o => l.push(o)), `${out.length} maç eklendi ✅`);
+  document.getElementById('mc-bulk').value = '';
+}
+function mcClearAll() {
+  if (!confirm('Takvimdeki TÜM maçlar silinecek. Emin misiniz?')) return;
+  mcMutate(l => { l.length = 0; }, 'Takvim temizlendi');
+}
+function renderMatchCalendar() {
+  const el = document.getElementById('match-calendar-section');
+  if (!el) return;
+  const admin = isLoggedIn();
+  const list = mcLoad().slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (!list.length && !admin) { el.innerHTML = ''; return; }
+  const today = _mcIso(new Date());
+  const days = [];
+  list.forEach(m => { let d = days[days.length - 1]; if (!d || d.date !== m.date) { d = { date: m.date, items: [] }; days.push(d); } d.items.push(m); });
+  const inp = 'class="finput" style="padding:6px 8px;font-size:12px"';
+  const rowHtml = m => {
+    if (admin && _mcEdit === m.id) {
+      return `<div class="mc-row" style="flex-wrap:wrap;gap:6px">
+        <input type="date" id="mce-date" ${inp} value="${m.date}" style="width:140px;padding:6px 8px;font-size:12px">
+        <input type="text" id="mce-time" ${inp} value="${_mcEsc(m.time)}" style="width:110px;padding:6px 8px;font-size:12px" placeholder="14:00">
+        <input type="text" id="mce-text" ${inp} value="${_mcEsc(m.text)}" style="flex:1 1 100%" placeholder="Oyuncu – Oyuncu">
+        <button class="tt-btn" onclick="mcEditSave(${m.id})">💾 Kaydet</button><button class="tt-btn" onclick="mcEditCancel()">İptal</button>
+        <button class="tt-btn" style="color:#ff8888;border-color:rgba(224,85,85,.4)" onclick="mcDelete(${m.id})">🗑️ Sil</button></div>`;
+    }
+    const dbl = /\//.test(m.text);
+    return `<div class="mc-row"><span class="mc-time">${_mcEsc(m.time).replace('–', '<br><small>–') + (m.time.includes('–') ? '</small>' : '')}</span>
+      <span class="mc-pl">${_mcEsc(m.text)}<span class="mc-b${dbl ? ' c' : ''}">${dbl ? 'Çift' : 'Tek'}</span></span>
+      ${admin ? `<button class="tt-btn" onclick="mcEditStart(${m.id})">✏️</button>` : ''}</div>`;
+  };
+  const adminBox = admin ? `<div style="background:rgba(240,192,64,.07);border:1px dashed rgba(240,192,64,.4);border-radius:10px;padding:10px;margin:10px 0">
+      <div style="color:var(--gold);font-weight:800;font-size:12px;margin-bottom:6px">➕ Maç ekle</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <input type="date" id="mc-date" ${inp} style="width:140px;padding:6px 8px;font-size:12px" value="${today}">
+        <input type="text" id="mc-time" ${inp} style="width:110px;padding:6px 8px;font-size:12px" placeholder="14:00-15:30">
+        <input type="text" id="mc-text" ${inp} style="flex:1 1 100%" placeholder="Oyuncu – Oyuncu  (çift: Ali/Veli – Can/Ece)">
+        <button class="tt-btn" onclick="mcAdd()">Ekle</button></div>
+      <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--accent)">📋 Toplu yapıştır (Excel/metin)</summary>
+        <div style="font-size:11px;color:var(--text-dim);margin:6px 0">Gün satırı ve altında saat + oyuncular:<br><code>5 Aralık<br>11:00-12:30 Erdem Bekiroğlu - İbrahim Sarı<br>12:30-14:00 Ümran Güner - Fevzi Köse</code></div>
+        <textarea id="mc-bulk" class="finput" rows="6" style="width:100%;font-size:12px"></textarea>
+        <div style="display:flex;gap:6px;margin-top:6px"><button class="tt-btn" onclick="mcBulk()">Toplu ekle</button>${list.length ? `<button class="tt-btn" style="color:#ff8888;border-color:rgba(224,85,85,.4)" onclick="mcClearAll()">Tümünü sil</button>` : ''}</div></details></div>` : '';
+  const dayHtml = days.map(d => `<div class="mc-day${d.date === today ? ' today' : ''}">
+      <div class="mc-dh"><span>${mcDayLabel(d.date)}</span><span style="font-size:10px;font-weight:700">${d.date === today ? '<span class="mc-today">BUGÜN</span> ' : ''}${d.items.length} maç</span></div>
+      ${d.items.map(rowHtml).join('')}</div>`).join('');
+  const keep = {};
+  ['mc-date', 'mc-time', 'mc-text', 'mc-bulk'].forEach(id => { const i = document.getElementById(id); if (i && i.value) keep[id] = i.value; });
+  el.innerHTML = `<div class="mc-wrap"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div style="font-size:1.1rem;font-weight:900">📅 Maç Takvimi</div><div style="font-size:12px;color:var(--text-dim);margin-top:3px">Rize Cup 3 · 3. Kort</div></div><button class="tt-btn" onclick="mcSync();showToast('Güncellendi','ok')">🔄</button></div>
+    ${adminBox}${dayHtml || '<div style="font-size:12px;color:var(--text-dim);margin-top:10px">Henüz maç eklenmedi.</div>'}</div>`;
+  Object.keys(keep).forEach(id => { const i = document.getElementById(id); if (i) i.value = keep[id]; });
+}
+
 // Gruplar ve puan durumu: sitede göründüğü haliyle görsel (fikstür detayları hariç)
-async function ttDownloadImage() {
+async function ttDownloadImage(only) {
   if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
   await ttSync(false);
   const tt = ttLoad();
   if (!tt) { showToast('Henüz takım girilmemiş', 'err'); return; }
   showToast('Görsel hazırlanıyor... ⏳', 'ok');
+  const single = Number.isInteger(only);
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:-9999px;top:0;width:940px;padding:22px 20px 16px;background:#0d120d;color:var(--text);font-family:inherit';
-  const groups = [0, 1, 2, 3, 4, 5].map(g => ttGroupHtml(tt, g, false).replace(/<details[\s\S]*?<\/details>/, '')).join('');
-  box.innerHTML = `<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800">RTA TAKIM TURNUVASI</div><div style="font-size:26px;font-weight:900;margin-top:2px">🏆 ${_ttEsc(tt.name || 'Rize Cup 3')}</div></div><div class="tt-cap-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start">${groups}</div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;letter-spacing:.08em;color:var(--text-dim);padding:2px 4px"><span>Rize Tenis Akademisi</span><span>rtaligleri.com</span></div>`;
+  box.style.cssText = `position:fixed;left:-9999px;top:0;width:${single ? 500 : 940}px;padding:22px 20px 16px;background:#0d120d;color:var(--text);font-family:inherit`;
+  const groups = (single ? [only] : [0, 1, 2, 3, 4, 5]).map(g => ttGroupHtml(tt, g, false).replace(/<details[\s\S]*?<\/details>/, '')).join('');
+  box.innerHTML = `<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800">RTA TAKIM TURNUVASI</div><div style="font-size:26px;font-weight:900;margin-top:2px">🏆 ${_ttEsc(tt.name || 'Rize Cup 3')}</div></div><div class="tt-cap-grid" style="display:grid;grid-template-columns:${single ? '1fr' : '1fr 1fr'};gap:14px;align-items:start">${groups}</div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;letter-spacing:.08em;color:var(--text-dim);padding:2px 4px"><span>Rize Tenis Akademisi</span><span>rtaligleri.com</span></div>`;
   document.body.appendChild(box);
   try {
     await new Promise(r => requestAnimationFrame(r));
-    const canvas = await html2canvas(box, { backgroundColor: '#0d120d', scale: 2, useCORS: true });
+    const canvas = await html2canvas(box, { backgroundColor: '#0d120d', scale: single ? 3 : 2, useCORS: true, ignoreElements: n => n.classList && n.classList.contains('no-capture') });
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
     if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
-    const fileName = 'RTA-Rize-Cup-3-Gruplar.png';
+    const fileName = single ? `RTA-Rize-Cup-3-Grup-${TT_LETTERS[only]}.png` : 'RTA-Rize-Cup-3-Gruplar.png';
     if (navigator.share && navigator.canShare) {
       const file = new File([blob], fileName, { type: 'image/png' });
       if (navigator.canShare({ files: [file] })) {
