@@ -9322,7 +9322,6 @@ async function ttDownloadTeamImage(id) {
   const gi = tt.teams.findIndex(t => t.id === id) / 3 | 0;
   const tbl = ttGroupTable(tt, gi);
   const rows = tbl.list.map((r, i) => `<tr style="${r.id === id ? 'background:rgba(240,192,64,.12);font-weight:800' : ''}"><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gd > 0 ? '+' : ''}${r.gd}</td><td><b>${r.pts}</b></td></tr>`).join('');
-  const ties = ttGroupTies(tt, gi).filter(t => t.a === id || t.b === id).map(t => ttTieHtml(tt, t, false)).join('');
   const players = [1, 2, 3].map(n => `<div class="tt-pl" style="font-size:16px;padding:6px 0"><span class="tt-no" style="width:22px;height:22px;font-size:12px">${n}</span><span>${team.p[n - 1] ? _ttEsc(team.p[n - 1]) : '—'}</span></div>`).join('');
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-9999px;top:0;width:500px;padding:22px 20px 16px;background:#0d120d;color:var(--text);font-family:inherit';
@@ -9330,7 +9329,7 @@ async function ttDownloadTeamImage(id) {
     <div class="tt-group"><div class="tt-gh"><span style="font-size:18px;color:var(--gold)">${_ttEsc(team.name)}</span></div>
       <div style="padding:8px 16px">${players}</div>
       <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>M</th><th>G</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table>
-      <div style="padding:6px 14px 10px">${ties}</div></div>
+</div>
     <div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.08em;color:var(--text-dim);padding:10px 4px 0"><span>Rize Tenis Akademisi</span><span>rtaligleri.com</span></div>`;
   document.body.appendChild(box);
   try {
