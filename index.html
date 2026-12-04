@@ -2042,6 +2042,8 @@ body.hc-wait .page { visibility: hidden; }
 .mc-wrap { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:14px; }
 .mc-day { background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-top:8px; }
 .mc-day.today { border-color:var(--gold); }
+.mc-past { margin-top:10px; } .mc-past summary { cursor:pointer; font-size:12px; font-weight:800; color:var(--text-dim); padding:6px 2px; }
+.mc-past .mc-day { opacity:.7; }
 .mc-dh { display:flex; justify-content:space-between; align-items:center; font-weight:800; font-size:13px; color:var(--accent); margin-bottom:4px; }
 .mc-today { background:var(--gold); color:#111; font-size:9px; font-weight:900; padding:1px 6px; border-radius:6px; }
 .mc-row { display:flex; gap:10px; align-items:center; padding:7px 0; border-top:1px dashed var(--border); }
@@ -9199,6 +9201,38 @@ function mcClearAll() {
   if (!confirm('Takvimdeki TÜM maçlar silinecek. Emin misiniz?')) return;
   mcMutate(l => { l.length = 0; }, 'Takvim temizlendi');
 }
+// Günün maç programı görseli (Instagram için)
+async function mcDownloadImage(date) {
+  if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
+  const list = mcLoad().filter(m => m.date === date).sort((a, b) => a.time.localeCompare(b.time));
+  if (!list.length) { showToast('Bu günde maç yok', 'err'); return; }
+  showToast('Görsel hazırlanıyor... ⏳', 'ok');
+  const rows = list.map(m => { const dbl = /\//.test(m.text);
+    return `<div class="mc-row"><span class="mc-time">${_mcEsc(m.time).replace('–', '<br><small>–') + (m.time.includes('–') ? '</small>' : '')}</span><span class="mc-pl" style="font-size:15px">${_mcEsc(m.text)}<span class="mc-b${dbl ? ' c' : ''}">${dbl ? 'Çift' : 'Tek'}</span></span></div>`; }).join('');
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-9999px;top:0;width:500px;padding:22px 20px 16px;background:#0d120d;color:var(--text);font-family:inherit';
+  box.innerHTML = `<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800">RTA TAKIM TURNUVASI · MAÇ PROGRAMI</div><div style="font-size:26px;font-weight:900;margin-top:2px">🏆 Rize Cup 3</div></div>
+    <div class="mc-day" style="margin-top:0"><div class="mc-dh" style="font-size:16px"><span>${mcDayLabel(date)}</span><span style="font-size:11px">${list.length} maç · 3. Kort</span></div>${rows}</div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.08em;color:var(--text-dim);padding:10px 4px 0"><span>Rize Tenis Akademisi</span><span>rtaligleri.com</span></div>`;
+  document.body.appendChild(box);
+  try {
+    await new Promise(r => requestAnimationFrame(r));
+    const canvas = await html2canvas(box, { backgroundColor: '#0d120d', scale: 3, useCORS: true });
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
+    const fileName = `RTA-Rize-Cup-3-Mac-Programi-${date}.png`;
+    if (navigator.share && navigator.canShare) {
+      const file = new File([blob], fileName, { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'Rize Cup 3 Maç Programı' }).then(() => showToast('Paylaşım açıldı! 📤', 'ok')).catch(() => fallbackDownload(blob, fileName));
+        return;
+      }
+    }
+    fallbackDownload(blob, fileName);
+  } catch (e) { console.error(e); showToast('Görsel oluşturulamadı', 'err'); }
+  finally { box.remove(); }
+}
+
 function renderMatchCalendar() {
   const el = document.getElementById('match-calendar-section');
   if (!el) return;
@@ -9234,9 +9268,12 @@ function renderMatchCalendar() {
         <div style="font-size:11px;color:var(--text-dim);margin:6px 0">Gün satırı ve altında saat + oyuncular:<br><code>5 Aralık<br>11:00-12:30 Erdem Bekiroğlu - İbrahim Sarı<br>12:30-14:00 Ümran Güner - Fevzi Köse</code></div>
         <textarea id="mc-bulk" class="finput" rows="6" style="width:100%;font-size:12px"></textarea>
         <div style="display:flex;gap:6px;margin-top:6px"><button class="tt-btn" onclick="mcBulk()">Toplu ekle</button>${list.length ? `<button class="tt-btn" style="color:#ff8888;border-color:rgba(224,85,85,.4)" onclick="mcClearAll()">Tümünü sil</button>` : ''}</div></details></div>` : '';
-  const dayHtml = days.map(d => `<div class="mc-day${d.date === today ? ' today' : ''}">
-      <div class="mc-dh"><span>${mcDayLabel(d.date)}</span><span style="font-size:10px;font-weight:700">${d.date === today ? '<span class="mc-today">BUGÜN</span> ' : ''}${d.items.length} maç</span></div>
-      ${d.items.map(rowHtml).join('')}</div>`).join('');
+  const dayCard = d => `<div class="mc-day${d.date === today ? ' today' : ''}">
+      <div class="mc-dh"><span>${mcDayLabel(d.date)}</span><span style="font-size:10px;font-weight:700;display:flex;align-items:center;gap:6px">${d.date === today ? '<span class="mc-today">BUGÜN</span> ' : ''}${d.items.length} maç<button class="tt-btn no-capture" style="padding:2px 8px" onclick="mcDownloadImage('${d.date}')">📸</button></span></div>
+      ${d.items.map(rowHtml).join('')}</div>`;
+  // Günü geçen maçlar yer kaplamasın: bugün ve sonrası açık, geçmiş günler altta kapalı bir bölümde
+  const upcoming = days.filter(d => d.date >= today), past = days.filter(d => d.date < today).reverse();
+  const dayHtml = upcoming.map(dayCard).join('') + (past.length ? `<details class="mc-past"><summary>🕘 Geçmiş günler (${past.length})</summary>${past.map(dayCard).join('')}</details>` : '');
   const keep = {};
   ['mc-date', 'mc-time', 'mc-text', 'mc-bulk'].forEach(id => { const i = document.getElementById(id); if (i && i.value) keep[id] = i.value; });
   el.innerHTML = `<div class="mc-wrap"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div style="font-size:1.1rem;font-weight:900">📅 Maç Takvimi</div><div style="font-size:12px;color:var(--text-dim);margin-top:3px">Rize Cup 3 · 3. Kort</div></div><button class="tt-btn" onclick="mcSync();showToast('Güncellendi','ok')">🔄</button></div>
