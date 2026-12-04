@@ -8390,6 +8390,32 @@ function downloadLeadersImage() {
   }));
 }
 
+
+// Hazır görseli ekranda göster: kullanıcı dokunuşuyla Paylaş / İndir (Safari, asenkron işlem sonrası paylaşımı engelliyor)
+function showImageSheet(blob, fileName, title) {
+  const old = document.getElementById('img-sheet'); if (old) old.remove();
+  const url = URL.createObjectURL(blob);
+  const ov = document.createElement('div');
+  ov.id = 'img-sheet';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;padding:14px;overflow:auto';
+  ov.innerHTML = `<div style="display:flex;gap:8px;width:100%;max-width:520px;margin-bottom:10px;position:sticky;top:0">
+      <button id="img-sheet-share" class="btn btn-green" style="flex:1">📤 Paylaş</button>
+      <a id="img-sheet-dl" class="btn" style="flex:1;text-align:center;text-decoration:none" download="${fileName}" href="${url}">⬇️ İndir</a>
+      <button id="img-sheet-x" class="btn" style="flex:0 0 auto">✕</button></div>
+    <div style="font-size:11px;color:#9fb09f;margin-bottom:8px;text-align:center">Paylaş çalışmazsa görsele uzun basıp "Fotoğraflara Ekle" deyin</div>
+    <img src="${url}" style="width:100%;max-width:520px;height:auto;border-radius:10px">`;
+  document.body.appendChild(ov);
+  const close = () => { ov.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  ov.querySelector('#img-sheet-x').onclick = close;
+  ov.querySelector('#img-sheet-share').onclick = async () => {
+    try {
+      const file = new File([blob], fileName, { type: 'image/png' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title }); }
+      else showToast('Bu cihazda paylaşım yok: görsele uzun basıp kaydedin', 'err');
+    } catch (e) { if (e && e.name !== 'AbortError') showToast('Paylaşılamadı: görsele uzun basıp kaydedin', 'err'); }
+  };
+}
+
 function fallbackDownload(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -9221,14 +9247,7 @@ async function mcDownloadImage(date) {
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
     if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
     const fileName = `RTA-Rize-Cup-3-Mac-Programi-${date}.png`;
-    if (navigator.share && navigator.canShare) {
-      const file = new File([blob], fileName, { type: 'image/png' });
-      if (navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: 'Rize Cup 3 Maç Programı' }).then(() => showToast('Paylaşım açıldı! 📤', 'ok')).catch(() => fallbackDownload(blob, fileName));
-        return;
-      }
-    }
-    fallbackDownload(blob, fileName);
+    showImageSheet(blob, fileName, 'Rize Cup 3 Maç Programı');
   } catch (e) { console.error(e); showToast('Görsel oluşturulamadı', 'err'); }
   finally { box.remove(); }
 }
@@ -9284,7 +9303,7 @@ function renderMatchCalendar() {
 // Gruplar ve puan durumu: sitede göründüğü haliyle görsel (fikstür detayları hariç)
 async function ttDownloadImage(only) {
   if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
-  await ttSync(false);
+  await Promise.race([ttSync(false), new Promise(r => setTimeout(r, 1500))]);
   const tt = ttLoad();
   if (!tt) { showToast('Henüz takım girilmemiş', 'err'); return; }
   showToast('Görsel hazırlanıyor... ⏳', 'ok');
@@ -9300,14 +9319,7 @@ async function ttDownloadImage(only) {
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
     if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
     const fileName = single ? `RTA-Rize-Cup-3-Grup-${TT_LETTERS[only]}.png` : 'RTA-Rize-Cup-3-Gruplar.png';
-    if (navigator.share && navigator.canShare) {
-      const file = new File([blob], fileName, { type: 'image/png' });
-      if (navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: 'Rize Cup 3 Gruplar' }).then(() => showToast('Paylaşım açıldı! 📤', 'ok')).catch(() => fallbackDownload(blob, fileName));
-        return;
-      }
-    }
-    fallbackDownload(blob, fileName);
+    showImageSheet(blob, fileName, 'Rize Cup 3 Gruplar');
   } catch (e) { console.error(e); showToast('Görsel oluşturulamadı', 'err'); }
   finally { box.remove(); }
 }
