@@ -8889,7 +8889,7 @@ function ttTieMatches(tie) {
 // Grup sıralaması
 function ttGroupTable(tt, g) {
   const ids = ttGroupTeams(tt, g);
-  const rows = Object.fromEntries(ids.map(id => [id, { id, pts: 0, mw: 0, sd: 0, gd: 0, mp: 0 }]));
+  const rows = Object.fromEntries(ids.map(id => [id, { id, pts: 0, mw: 0, sd: 0, gd: 0, mp: 0, gw: 0, gl: 0 }]));
   let done = 0, total = 0;
   ttGroupTies(tt, g).forEach(tie => {
     ttTieMatches(tie).forEach(m => {
@@ -8902,6 +8902,7 @@ function ttGroupTable(tt, g) {
       if (o.w === 'a') A.mw++; else B.mw++;
       A.sd += o.sa - o.sb; B.sd += o.sb - o.sa;
       A.gd += o.ga - o.gb; B.gd += o.gb - o.ga;
+      A.gw += o.ga; A.gl += o.gb; B.gw += o.gb; B.gl += o.ga;
     });
   });
   const list = Object.values(rows).sort((x, y) => y.pts - x.pts || y.mw - x.mw || y.sd - x.sd || y.gd - x.gd);
@@ -9119,10 +9120,10 @@ function ttGroupHtml(tt, g, admin) {
   const ids = ttGroupTeams(tt, g);
   const tbl = ttGroupTable(tt, g);
   const open = _ttOpen['g' + g] ? 'open' : '';
-  const rows = tbl.list.map((r, i) => `<tr class="${tbl.complete && i < 2 ? 'tt-q' : ''}"><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gd > 0 ? '+' : ''}${r.gd}</td><td><b>${r.pts}</b></td></tr>`).join('');
+  const rows = tbl.list.map((r, i) => `<tr class="${tbl.complete && i < 2 ? 'tt-q' : ''}"><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.mp - r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gw}-${r.gl}</td><td><b>${r.pts}</b></td></tr>`).join('');
   return `<div class="tt-group"><div class="tt-gh"><span>GRUP ${TT_LETTERS[g]}</span><span style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;opacity:.8;font-size:11px">${tbl.done}/${tbl.total} maç oynandı</span><button class="tt-btn no-capture" style="padding:2px 8px" onclick="ttDownloadImage(${g})">📸</button></span></div>
     <div class="tt-teams${admin ? ' tt-teams-admin' : ''}">${ids.map(id => ttTeamCardHtml(tt, ttTeam(tt, id), admin)).join('')}</div>
-    <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>M</th><th>G</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>Maç</th><th>G</th><th>M</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table>
     <details ${open} ontoggle="_ttOpen['g${g}']=this.open"><summary>Fikstür ve sonuçlar</summary>
       ${ttGroupTies(tt, g).map(tie => ttTieHtml(tt, tie, admin)).join('')}</details></div>`;
 }
@@ -9352,11 +9353,11 @@ async function ttDownloadDayImage(date) {
     const ties = ttGroupTies(tt, g).map(tie => ({ tie, ms: ttTieMatches(tie).filter(m => onDay(m.key)) })).filter(x => x.ms.length);
     if (!ties.length) continue;
     const tbl = ttGroupTable(tt, g);
-    const rows = tbl.list.map((r, i) => `<tr><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gd > 0 ? '+' : ''}${r.gd}</td><td><b>${r.pts}</b></td></tr>`).join('');
+    const rows = tbl.list.map((r, i) => `<tr><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.mp - r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gw}-${r.gl}</td><td><b>${r.pts}</b></td></tr>`).join('');
     const tieHtml = ties.map(({ tie, ms }) => `<div class="tt-tie"><div class="tt-tt">${_ttEsc(ttTeamName(tt, tie.a))} – ${_ttEsc(ttTeamName(tt, tie.b))}</div>${ms.map(m => ttMatchRowHtml(tt, tie, m, false)).join('')}</div>`).join('');
     blocks.push(`<div class="tt-group" style="margin-bottom:0"><div class="tt-gh"><span>GRUP ${TT_LETTERS[g]}</span><span style="font-weight:600;opacity:.8;font-size:11px">${tbl.done}/${tbl.total} maç oynandı</span></div>
       <div style="padding:8px 14px 4px">${tieHtml}</div>
-      <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>M</th><th>G</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+      <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>Maç</th><th>G</th><th>M</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table></div>`);
   }
   if (!blocks.length) { showToast(mcDayLabel(date) + ' için girilmiş sonuç yok', 'err'); return; }
   showToast('Görsel hazırlanıyor... ⏳', 'ok');
@@ -9386,14 +9387,14 @@ async function ttDownloadTeamImage(id) {
   showToast('Görsel hazırlanıyor... ⏳', 'ok');
   const gi = tt.teams.findIndex(t => t.id === id) / 3 | 0;
   const tbl = ttGroupTable(tt, gi);
-  const rows = tbl.list.map((r, i) => `<tr style="${r.id === id ? 'background:rgba(240,192,64,.12);font-weight:800' : ''}"><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gd > 0 ? '+' : ''}${r.gd}</td><td><b>${r.pts}</b></td></tr>`).join('');
+  const rows = tbl.list.map((r, i) => `<tr style="${r.id === id ? 'background:rgba(240,192,64,.12);font-weight:800' : ''}"><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.mp - r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gw}-${r.gl}</td><td><b>${r.pts}</b></td></tr>`).join('');
   const players = [1, 2, 3].map(n => `<div class="tt-pl" style="font-size:16px;padding:6px 0"><span class="tt-no" style="width:22px;height:22px;font-size:12px">${n}</span><span>${team.p[n - 1] ? _ttEsc(team.p[n - 1]) : '—'}</span></div>`).join('');
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-9999px;top:0;width:500px;padding:22px 20px 16px;background:#0d120d;color:var(--text);font-family:inherit';
   box.innerHTML = `<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800">RTA TAKIM TURNUVASI · GRUP ${TT_LETTERS[gi]}</div><div style="font-size:26px;font-weight:900;margin-top:2px">🏆 Rize Cup 3</div></div>
     <div class="tt-group"><div class="tt-gh"><span style="font-size:18px;color:var(--gold)">${_ttEsc(team.name)}</span></div>
       <div style="padding:8px 16px">${players}</div>
-      <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>M</th><th>G</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>Maç</th><th>G</th><th>M</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table>
 </div>
     <div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.08em;color:var(--text-dim);padding:10px 4px 0"><span>Rize Tenis Akademisi</span><span>rtaligleri.com</span></div>`;
   document.body.appendChild(box);
