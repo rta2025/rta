@@ -3454,6 +3454,8 @@ async function loadFromSupabase() {
         sets: (() => { try { return JSON.parse(p.sets_json||'[]'); } catch { return []; } })(),
         scoreStr: p.score_str, note: p.note, date: p.match_date
       }));
+      // Sunucuya henüz yazılamamış (bekleyen) play-off kayıtlarını silme
+      poPendingList().forEach(e => { if (!mapped.some(m => m.id === e.id)) mapped.push(e); });
       localStorage.setItem(PO_KEY, JSON.stringify(mapped));
       state.playoffMatches = mapped;
     }
@@ -6639,7 +6641,7 @@ function submitPlayoff() {
 
   sbUpsertPlayoff(entry).then(ok => {
     if (!ok) {
-      showToast('⚠️ Sunucuya kaydedilemedi! Sayfayı KAPATMA, 15 sn içinde otomatik tekrar denenecek. ' + (window._lastSaveError || ''), 'err');
+      showToast('⚠️ Play-off sunucuya kaydedilemedi: ' + (window._lastSaveError || 'bilinmeyen hata') + ' — bu cihazda saklandı, düzelince otomatik gönderilecek.', 'err');
     } else {
       showToast(`✅ Play-off sonucu kaydedildi! ${winner} kazandı.`);
     }
@@ -6656,19 +6658,30 @@ async function deletePlayoff(id) {
   showToast('Play-off sonucu silindi', 'err');
 }
 
+// Sunucuya yazılamayan play-off kayıtları kaybolmasın: bekleme listesi + otomatik tekrar
+const PO_PENDING_KEY = 'rta_po_pending';
+function poPendingList() { try { return JSON.parse(localStorage.getItem(PO_PENDING_KEY) || '[]'); } catch { return []; } }
+function poPendingAdd(e) { const l = poPendingList().filter(x => x.id !== e.id); l.push(e); localStorage.setItem(PO_PENDING_KEY, JSON.stringify(l)); }
+function poPendingRemove(id) { localStorage.setItem(PO_PENDING_KEY, JSON.stringify(poPendingList().filter(x => x.id !== id))); }
+setInterval(() => { if (window._sbAdmin) poPendingList().forEach(e => sbUpsertPlayoff(e)); }, 20000);
+
 async function sbUpsertPlayoff(entry) {
   if (!window._sbReady) return true;
   try {
-    await window._sbAdmin.from('playoff_matches').upsert({
+    const res = await window._sbAdmin.from('playoff_matches').upsert({
       id: entry.id, season_id: entry.seasonId, match_type: entry.matchType,
       player_a: entry.playerA, player_b: entry.playerB,
       winner: entry.winner, loser: entry.loser,
       sets_json: JSON.stringify(entry.sets),
       score_str: entry.scoreStr, note: entry.note, match_date: entry.date
     });
+    if (res && res.error) throw new Error(res.error.message || res.error.code || 'bilinmeyen hata');
+    poPendingRemove(entry.id);
     return true;
   } catch(e) {
     console.warn('Playoff upsert error:', e);
+    window._lastSaveError = (e && e.message) || String(e);
+    poPendingAdd(entry);
     return false;
   }
 }
