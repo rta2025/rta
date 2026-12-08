@@ -2052,6 +2052,8 @@ body.hc-wait .page { visibility: hidden; }
 .mc-pl { flex:1; font-size:13px; line-height:1.35; min-width:0; }
 .mc-b { font-size:9px; font-weight:800; padding:2px 6px; border-radius:6px; background:var(--surface3); color:var(--accent); margin-left:6px; white-space:nowrap; }
 .mc-b.c { color:var(--gold); }
+.mc-sc { flex-shrink:0; text-align:right; font-size:11px; font-weight:800; background:var(--surface3); border-radius:8px; padding:4px 8px; line-height:1.3; white-space:nowrap; }
+.mc-sc small { display:block; font-size:9.5px; color:var(--text-dim); font-weight:600; }
 
 </style>
 
@@ -9124,7 +9126,7 @@ function ttGroupHtml(tt, g, admin) {
   const tbl = ttGroupTable(tt, g);
   const open = _ttOpen['g' + g] ? 'open' : '';
   const rows = tbl.list.map((r, i) => `<tr class="${tbl.complete && i < 2 ? 'tt-q' : ''}"><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.mp - r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gw}-${r.gl}</td><td><b>${r.pts}</b></td></tr>`).join('');
-  return `<div class="tt-group"><div class="tt-gh"><span>GRUP ${TT_LETTERS[g]}</span><span style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;opacity:.8;font-size:11px">${tbl.done}/${tbl.total} maç oynandı</span><button class="tt-btn no-capture" style="padding:2px 8px" onclick="ttDownloadImage(${g})">📸</button></span></div>
+  return `<div class="tt-group" id="tt-g-${g}"><div class="tt-gh"><span>GRUP ${TT_LETTERS[g]}</span><span style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;opacity:.8;font-size:11px">${tbl.done}/${tbl.total} maç oynandı</span><button class="tt-btn no-capture" style="padding:2px 8px" onclick="ttDownloadImage(${g})">📸</button></span></div>
     <div class="tt-teams${admin ? ' tt-teams-admin' : ''}">${ids.map(id => ttTeamCardHtml(tt, ttTeam(tt, id), admin)).join('')}</div>
     <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>Maç</th><th>G</th><th>M</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table>
     <details ${open} ontoggle="_ttOpen['g${g}']=this.open"><summary>Fikstür ve sonuçlar</summary>
@@ -9150,7 +9152,7 @@ function ttKoHtml(tt, admin) {
     <div style="color:var(--text-dim);margin-top:4px">Yarı final: QF1 ve QF2 galipleri, QF3 ve QF4 galipleri karşılaşır. Final: yarı final galipleri.</div></div>` : '';
   const block = (title, ties) => `<div class="tt-ko-h">${title}</div>${ties.map(t => ttTieHtml(tt, t, admin)).join('')}`;
   const champ = (ko.fn[0].a && ko.fn[0].b) ? ttKoResult(tt, ko.fn[0]).winner : null;
-  return `<div class="tt-group"><div class="tt-gh"><span>ELEME AŞAMASI</span></div><div style="padding:10px 14px">
+  return `<div class="tt-group" id="tt-ko-anchor"><div class="tt-gh"><span>ELEME AŞAMASI</span></div><div style="padding:10px 14px">
     ${qInfo}${setup}
     ${block('Çeyrek Final', ko.qf)}${block('Yarı Final', ko.sf)}${block('Final', ko.fn)}
     ${champ ? `<div style="text-align:center;font-size:18px;font-weight:900;color:var(--gold);margin-top:12px">🏆 Şampiyon: ${nm(champ)}</div>` : ''}
@@ -9262,8 +9264,9 @@ async function mcDownloadImage(date) {
   const list = mcLoad().filter(m => m.date === date).sort((a, b) => a.time.localeCompare(b.time));
   if (!list.length) { showToast('Bu günde maç yok', 'err'); return; }
   showToast('Görsel hazırlanıyor... ⏳', 'ok');
-  const rows = list.map(m => { const dbl = /\//.test(m.text);
-    return `<div class="mc-row"><span class="mc-time">${_mcEsc(m.time).replace('–', '<br><small>–') + (m.time.includes('–') ? '</small>' : '')}</span><span class="mc-pl" style="font-size:15px">${_mcEsc(m.text)}<span class="mc-b${dbl ? ' c' : ''}">${dbl ? 'Çift' : 'Tek'}</span></span></div>`; }).join('');
+  const _idx = mcBuildIndex(ttLoad());
+  const rows = list.map(m => { const dbl = /\//.test(m.text); const res = mcMatchResult(_idx, m.text);
+    return `<div class="mc-row"><span class="mc-time">${_mcEsc(m.time).replace('–', '<br><small>–') + (m.time.includes('–') ? '</small>' : '')}</span><span class="mc-pl" style="font-size:15px">${mcPlayersHtml(m.text, res)}<span class="mc-b${dbl ? ' c' : ''}">${dbl ? 'Çift' : 'Tek'}</span></span>${res && !res.pending ? mcScoreHtml(res) : ''}</div>`; }).join('');
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-9999px;top:0;width:500px;padding:22px 20px 16px;background:#0d120d;color:var(--text);font-family:inherit';
   box.innerHTML = `<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800">RTA TAKIM TURNUVASI · MAÇ PROGRAMI</div><div style="font-size:26px;font-weight:900;margin-top:2px">🏆 Rize Cup 3</div></div>
@@ -9281,6 +9284,81 @@ async function mcDownloadImage(date) {
   finally { box.remove(); }
 }
 
+
+// ── Takvim maçlarını turnuva sonuçlarıyla eşleştir (oyuncu adlarından) ──
+const _mcN = t => String(t || '').toLocaleLowerCase('tr-TR').replace(/[.]/g, '').replace(/\s+/g, ' ').trim();
+function mcBuildIndex(tt) {
+  if (!tt) return null;
+  const items = [];
+  const addTie = (tie, g) => {
+    if (!tie.a || !tie.b) return;
+    const ta = ttTeam(tt, tie.a), tb = ttTeam(tt, tie.b);
+    if (!ta || !tb) return;
+    ttTieMatches(tie).forEach(m => {
+      if (!m.a || !m.b) return;
+      const A = m.a.map(n => _mcN(ta.p[n - 1])).filter(Boolean), B = m.b.map(n => _mcN(tb.p[n - 1])).filter(Boolean);
+      if (A.length !== m.a.length || B.length !== m.b.length) return;
+      items.push({ key: m.key, g, A, B });
+    });
+  };
+  for (let g = 0; g < 6; g++) ttGroupTies(tt, g).forEach(t => addTie(t, g));
+  try { const ko = ttKoTies(tt); [...ko.qf, ...ko.sf, ...ko.fn].forEach(t => addTie(t, -1)); } catch (e) {}
+  return { tt, items };
+}
+function _mcSideMatch(tokens, players) {
+  if (tokens.length !== players.length) return false;
+  const used = new Set();
+  return tokens.every(tok => {
+    if (tok.length < 3) return false;
+    const i = players.findIndex((pl, k) => !used.has(k) && (pl === tok || pl.startsWith(tok + ' ') || (pl.startsWith(tok) && tok.length >= 4)));
+    if (i < 0) return false; used.add(i); return true;
+  });
+}
+// Dönüş: { g, w:'a'|'b'|null, sets:'6-3 6-4', score:'2-0', wo } (takvimdeki yazım sırasına göre) ya da null
+function mcMatchResult(idx, text) {
+  if (!idx) return null;
+  const parts = String(text || '').split(/\s[-–]\s/);
+  if (parts.length !== 2) return null;
+  const sp = side => side.split(/\s*(?:\/|\+)\s*/).map(_mcN).filter(Boolean);
+  const L = sp(parts[0]), R = sp(parts[1]);
+  const cands = [];
+  idx.items.forEach(it => {
+    if (_mcSideMatch(L, it.A) && _mcSideMatch(R, it.B)) cands.push({ it, flip: false });
+    else if (_mcSideMatch(L, it.B) && _mcSideMatch(R, it.A)) cands.push({ it, flip: true });
+  });
+  if (cands.length !== 1) return null;
+  const { it, flip } = cands[0];
+  const r = idx.tt.res[it.key], o = ttOutcome(r);
+  if (!o) return { g: it.g, pending: true };
+  const w = o.w === 'a' ? (flip ? 'b' : 'a') : (flip ? 'a' : 'b'); // 'a' = takvimdeki 1. taraf
+  if (r.wo) return { g: it.g, w, wo: true };
+  const sets = (r.s || []).map(([x, y]) => flip ? `${y}-${x}` : `${x}-${y}`).join(' ');
+  const sa = flip ? o.sb : o.sa, sb = flip ? o.sa : o.sb;
+  return { g: it.g, w, sets, score: `${sa}-${sb}` };
+}
+function mcPlayersHtml(text, res) {
+  const t = _mcEsc(text);
+  if (!res || !res.w) return t;
+  const parts = t.split(/\s[-–]\s/);
+  if (parts.length !== 2) return t;
+  const wi = res.w === 'a' ? 0 : 1;
+  parts[wi] = `<b style="color:var(--accent)">${parts[wi]}</b>`;
+  return parts[0] + ' – ' + parts[1];
+}
+function mcScoreHtml(res) {
+  if (!res) return '';
+  if (res.pending) return '<span style="flex-shrink:0;font-size:10px;color:var(--text-dim)">⏳</span>';
+  if (res.wo) return '<span class="mc-sc">Hükmen</span>';
+  return `<span class="mc-sc">${res.score}<small>${res.sets}</small></span>`;
+}
+function mcJump(g) {
+  if (g == null || g < 0) { const k = document.getElementById('tt-ko-anchor'); if (k) k.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  _ttOpen['g' + g] = true;
+  renderTeamTournament();
+  const el = document.getElementById('tt-g-' + g);
+  if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.style.transition = 'box-shadow .3s'; el.style.boxShadow = '0 0 0 2px var(--gold)'; setTimeout(() => { el.style.boxShadow = ''; }, 1800); }
+}
+
 function renderMatchCalendar() {
   const el = document.getElementById('match-calendar-section');
   if (!el) return;
@@ -9291,6 +9369,7 @@ function renderMatchCalendar() {
   const days = [];
   list.forEach(m => { let d = days[days.length - 1]; if (!d || d.date !== m.date) { d = { date: m.date, items: [] }; days.push(d); } d.items.push(m); });
   const inp = 'class="finput" style="padding:6px 8px;font-size:12px"';
+  const _mcIdx = mcBuildIndex(ttLoad());
   const rowHtml = m => {
     if (admin && _mcEdit === m.id) {
       return `<div class="mc-row" style="flex-wrap:wrap;gap:6px">
@@ -9301,9 +9380,11 @@ function renderMatchCalendar() {
         <button class="tt-btn" style="color:#ff8888;border-color:rgba(224,85,85,.4)" onclick="mcDelete(${m.id})">🗑️ Sil</button></div>`;
     }
     const dbl = /\//.test(m.text);
-    return `<div class="mc-row"><span class="mc-time">${_mcEsc(m.time).replace('–', '<br><small>–') + (m.time.includes('–') ? '</small>' : '')}</span>
-      <span class="mc-pl">${_mcEsc(m.text)}<span class="mc-b${dbl ? ' c' : ''}">${dbl ? 'Çift' : 'Tek'}</span></span>
-      ${admin ? `<button class="tt-btn" onclick="mcEditStart(${m.id})">✏️</button>` : ''}</div>`;
+    const res = mcMatchResult(_mcIdx, m.text);
+    const jump = res && res.g != null && res.g >= 0 ? ` onclick="mcJump(${res.g})" style="cursor:pointer" title="Grup kartına git"` : '';
+    return `<div class="mc-row"${jump}><span class="mc-time">${_mcEsc(m.time).replace('–', '<br><small>–') + (m.time.includes('–') ? '</small>' : '')}</span>
+      <span class="mc-pl">${mcPlayersHtml(m.text, res)}<span class="mc-b${dbl ? ' c' : ''}">${dbl ? 'Çift' : 'Tek'}</span></span>
+      ${mcScoreHtml(res)}${admin ? `<button class="tt-btn" onclick="event.stopPropagation();mcEditStart(${m.id})">✏️</button>` : ''}</div>`;
   };
   const adminBox = admin ? `<div style="background:rgba(240,192,64,.07);border:1px dashed rgba(240,192,64,.4);border-radius:10px;padding:10px;margin:10px 0">
       <div style="color:var(--gold);font-weight:800;font-size:12px;margin-bottom:6px">➕ Maç ekle</div>
@@ -9317,7 +9398,7 @@ function renderMatchCalendar() {
         <textarea id="mc-bulk" class="finput" rows="6" style="width:100%;font-size:12px"></textarea>
         <div style="display:flex;gap:6px;margin-top:6px"><button class="tt-btn" onclick="mcBulk()">Toplu ekle</button>${list.length ? `<button class="tt-btn" style="color:#ff8888;border-color:rgba(224,85,85,.4)" onclick="mcClearAll()">Tümünü sil</button>` : ''}</div></details></div>` : '';
   const dayCard = d => `<div class="mc-day${d.date === today ? ' today' : ''}">
-      <div class="mc-dh"><span>${mcDayLabel(d.date)}</span><span style="font-size:10px;font-weight:700;display:flex;align-items:center;gap:6px">${d.date === today ? '<span class="mc-today">BUGÜN</span> ' : ''}${d.items.length} maç<button class="tt-btn no-capture" style="padding:2px 8px" onclick="mcDownloadImage('${d.date}')">📸</button></span></div>
+      <div class="mc-dh"><span>${mcDayLabel(d.date)}</span><span style="font-size:10px;font-weight:700;display:flex;align-items:center;gap:6px">${d.date === today ? '<span class="mc-today">BUGÜN</span> ' : ''}${(() => { const pl = d.items.filter(x => { const r = mcMatchResult(_mcIdx, x.text); return r && !r.pending; }).length; return pl ? pl + '/' + d.items.length + ' oynandı' : d.items.length + ' maç'; })()}<button class="tt-btn no-capture" style="padding:2px 8px" onclick="mcDownloadImage('${d.date}')">📸</button></span></div>
       ${d.items.map(rowHtml).join('')}</div>`;
   // Günü geçen maçlar yer kaplamasın: bugün ve sonrası açık, geçmiş günler altta kapalı bir bölümde
   const upcoming = days.filter(d => d.date >= today), past = days.filter(d => d.date < today).reverse();
@@ -9439,6 +9520,7 @@ async function ttDownloadImage(only) {
 function renderTeamTournament() {
   const el = document.getElementById('team-tournament-section');
   if (!el) return;
+  setTimeout(() => { try { renderMatchCalendar(); } catch (e) {} }, 0);   // takvimdeki skorlar da güncellensin
   // Turnuva henüz başlatılmamışsa da gruplar herkese gösterilir (isimler sonra girilir)
   let tt = ttLoad();
   const started = !!tt;
