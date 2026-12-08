@@ -9166,6 +9166,7 @@ const MC_KEY = 'rta_match_calendar';
 const MC_MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 const MC_DAYS = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 let _mcEdit = null;
+let _mcPastOpen = false;   // Geçmiş günler bölümü: yeniden çizimde açık kalsın
 function mcLoad() { try { const a = JSON.parse(localStorage.getItem(MC_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
 function mcSaveLocal(list) { localStorage.setItem(MC_KEY, JSON.stringify(list)); }
 function mcPush(list) {
@@ -9222,7 +9223,7 @@ function mcAdd() {
   if (!text) { showToast('Oyuncuları yazın', 'err'); return; }
   mcMutate(l => l.push({ id: Date.now() + Math.floor(Math.random() * 1000), date, time, text }), 'Maç eklendi ✅');
 }
-function mcEditStart(id) { _mcEdit = id; renderMatchCalendar(); }
+function mcEditStart(id) { _mcEdit = id; const m = mcLoad().find(x => x.id === id); if (m && m.date < _mcIso(new Date())) _mcPastOpen = true; renderMatchCalendar(); }
 function mcEditCancel() { _mcEdit = null; renderMatchCalendar(); }
 function mcEditSave(id) {
   const date = document.getElementById('mce-date').value;
@@ -9402,7 +9403,7 @@ function renderMatchCalendar() {
       ${d.items.map(rowHtml).join('')}</div>`;
   // Günü geçen maçlar yer kaplamasın: bugün ve sonrası açık, geçmiş günler altta kapalı bir bölümde
   const upcoming = days.filter(d => d.date >= today), past = days.filter(d => d.date < today).reverse();
-  const dayHtml = upcoming.map(dayCard).join('') + (past.length ? `<details class="mc-past"><summary>🕘 Geçmiş günler (${past.length})</summary>${past.map(dayCard).join('')}</details>` : '');
+  const dayHtml = upcoming.map(dayCard).join('') + (past.length ? `<details class="mc-past" ${(_mcPastOpen || past.some(d => d.items.some(x => x.id === _mcEdit))) ? 'open' : ''} ontoggle="_mcPastOpen=this.open"><summary>🕘 Geçmiş günler (${past.length})</summary>${past.map(dayCard).join('')}</details>` : '');
   const keep = {};
   ['mc-date', 'mc-time', 'mc-text', 'mc-bulk'].forEach(id => { const i = document.getElementById(id); if (i && i.value) keep[id] = i.value; });
   el.innerHTML = `<div class="mc-wrap"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div style="font-size:1.1rem;font-weight:900">📅 Maç Takvimi</div><div style="font-size:12px;color:var(--text-dim);margin-top:3px">Rize Cup 3 · 3. Kort</div></div><button class="tt-btn" onclick="mcSync();showToast('Güncellendi','ok')">🔄</button></div>
