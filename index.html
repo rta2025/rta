@@ -8425,6 +8425,7 @@ function imgRender(el, opts) {
 // Hazır görseli ekranda göster: kullanıcı dokunuşuyla Paylaş / İndir (Safari, asenkron işlem sonrası paylaşımı engelliyor)
 // Önce doğrudan paylaşım menüsü (diğer görseller gibi); olmazsa önizleme penceresi
 async function shareImageDirect(blob, fileName, title) {
+  showToast('Paylaşım açılıyor…', 'ok');
   try {
     const file = new File([blob], fileName, { type: 'image/png' });
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -9277,6 +9278,10 @@ function mcClearAll() {
 }
 // Günün maç programı görseli (Instagram için)
 async function mcDownloadImage(date) {
+  try { return await _mcDownloadImage(date); }
+  catch (e) { console.error(e); showToast('Görsel hatası (hazırlık): ' + ((e && e.message) || e), 'err'); }
+}
+async function _mcDownloadImage(date) {
   if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
   const list = mcLoad().filter(m => m.date === date).sort((a, b) => a.time.localeCompare(b.time));
   if (!list.length) { showToast('Bu günde maç yok', 'err'); return; }
@@ -9292,9 +9297,11 @@ async function mcDownloadImage(date) {
   document.body.appendChild(box);
   try {
     await new Promise(r => setTimeout(r, 60));
+    showToast('Görsel çiziliyor… (2/3)', 'ok');
     const canvas = await imgRender(box, { backgroundColor: '#0d120d', scale: 3, useCORS: true });
-    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-    if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
+    showToast('PNG hazırlanıyor… (3/3)', 'ok');
+    const blob = await Promise.race([new Promise(r => canvas.toBlob(r, 'image/png')), new Promise(r => setTimeout(() => r(null), 15000))]);
+    if (!blob) { showToast('Görsel oluşturulamadı: PNG üretilemedi', 'err'); return; }
     const fileName = `RTA-Rize-Cup-3-Mac-Programi-${date}.png`;
     shareImageDirect(blob, fileName, 'Rize Cup 3 Maç Programı');
   } catch (e) { console.error(e); showToast('Görsel oluşturulamadı: ' + ((e && e.message) || e), 'err'); }
@@ -9445,6 +9452,10 @@ function ttDayPick() {
   ov.querySelector('#tt-day-go').onclick = () => { const d = ov.querySelector('#tt-day-in').value; ov.remove(); if (d) ttDownloadDayImage(d); };
 }
 async function ttDownloadDayImage(date) {
+  try { return await _ttDownloadDayImage(date); }
+  catch (e) { console.error(e); showToast('Görsel hatası (hazırlık): ' + ((e && e.message) || e), 'err'); }
+}
+async function _ttDownloadDayImage(date) {
   if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
   const tt = ttLoad();
   if (!tt) { showToast('Henüz takım girilmemiş', 'err'); return; }
@@ -9473,9 +9484,11 @@ async function ttDownloadDayImage(date) {
   document.body.appendChild(box);
   try {
     await new Promise(r => setTimeout(r, 60));
+    showToast('Görsel çiziliyor… (2/3)', 'ok');
     const canvas = await imgRender(box, { backgroundColor: '#0d120d', scale: cols === 2 ? 2 : 3, useCORS: true });
-    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-    if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
+    showToast('PNG hazırlanıyor… (3/3)', 'ok');
+    const blob = await Promise.race([new Promise(r => canvas.toBlob(r, 'image/png')), new Promise(r => setTimeout(() => r(null), 15000))]);
+    if (!blob) { showToast('Görsel oluşturulamadı: PNG üretilemedi', 'err'); return; }
     shareImageDirect(blob, `RTA-Rize-Cup-3-Gunun-Sonuclari-${date}.png`, 'Rize Cup 3 Günün Sonuçları');
   } catch (e) { console.error(e); showToast('Görsel oluşturulamadı: ' + ((e && e.message) || e), 'err'); }
   finally { box.innerHTML = ''; }
@@ -9483,6 +9496,10 @@ async function ttDownloadDayImage(date) {
 
 // Takım görseli: oyuncular + grup puan durumu + takımın eşleşmeleri/sonuçları
 async function ttDownloadTeamImage(id) {
+  try { return await _ttDownloadTeamImage(id); }
+  catch (e) { console.error(e); showToast('Görsel hatası (hazırlık): ' + ((e && e.message) || e), 'err'); }
+}
+async function _ttDownloadTeamImage(id) {
   if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
   const tt = ttLoad();
   const team = tt && ttTeam(tt, id);
@@ -9503,9 +9520,11 @@ async function ttDownloadTeamImage(id) {
   document.body.appendChild(box);
   try {
     await new Promise(r => setTimeout(r, 60));
+    showToast('Görsel çiziliyor… (2/3)', 'ok');
     const canvas = await imgRender(box, { backgroundColor: '#0d120d', scale: 3, useCORS: true });
-    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-    if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
+    showToast('PNG hazırlanıyor… (3/3)', 'ok');
+    const blob = await Promise.race([new Promise(r => canvas.toBlob(r, 'image/png')), new Promise(r => setTimeout(() => r(null), 15000))]);
+    if (!blob) { showToast('Görsel oluşturulamadı: PNG üretilemedi', 'err'); return; }
     shareImageDirect(blob, `RTA-Rize-Cup-3-${team.name.replace(/\s+/g, '-')}.png`, team.name);
   } catch (e) { console.error(e); showToast('Görsel oluşturulamadı: ' + ((e && e.message) || e), 'err'); }
   finally { box.innerHTML = ''; }
@@ -9513,6 +9532,10 @@ async function ttDownloadTeamImage(id) {
 
 // Gruplar ve puan durumu: sitede göründüğü haliyle görsel (fikstür detayları hariç)
 async function ttDownloadImage(only) {
+  try { return await _ttDownloadImage(only); }
+  catch (e) { console.error(e); showToast('Görsel hatası (hazırlık): ' + ((e && e.message) || e), 'err'); }
+}
+async function _ttDownloadImage(only) {
   if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
   const tt = ttLoad();   // veri sayfa açılırken zaten güncelleniyor; beklemek paylaşım iznini kaçırıyor
   if (!tt) { showToast('Henüz takım girilmemiş', 'err'); return; }
@@ -9525,9 +9548,11 @@ async function ttDownloadImage(only) {
   document.body.appendChild(box);
   try {
     await new Promise(r => setTimeout(r, 60));
+    showToast('Görsel çiziliyor… (2/3)', 'ok');
     const canvas = await imgRender(box, { backgroundColor: '#0d120d', scale: single ? 3 : 2, useCORS: true, ignoreElements: n => n.classList && n.classList.contains('no-capture') });
-    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-    if (!blob) { showToast('Görsel oluşturulamadı', 'err'); return; }
+    showToast('PNG hazırlanıyor… (3/3)', 'ok');
+    const blob = await Promise.race([new Promise(r => canvas.toBlob(r, 'image/png')), new Promise(r => setTimeout(() => r(null), 15000))]);
+    if (!blob) { showToast('Görsel oluşturulamadı: PNG üretilemedi', 'err'); return; }
     const fileName = single ? `RTA-Rize-Cup-3-Grup-${TT_LETTERS[only]}.png` : 'RTA-Rize-Cup-3-Gruplar.png';
     shareImageDirect(blob, fileName, 'Rize Cup 3 Gruplar');
   } catch (e) { console.error(e); showToast('Görsel oluşturulamadı: ' + ((e && e.message) || e), 'err'); }
