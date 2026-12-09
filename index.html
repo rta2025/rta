@@ -9353,12 +9353,12 @@ function mcMatchResult(idx, text) {
   if (cands.length !== 1) return null;
   const { it, flip } = cands[0];
   const r = idx.tt.res[it.key], o = ttOutcome(r);
-  if (!o) return { g: it.g, pending: true };
+  if (!o) return { g: it.g, key: it.key, pending: true };
   const w = o.w === 'a' ? (flip ? 'b' : 'a') : (flip ? 'a' : 'b'); // 'a' = takvimdeki 1. taraf
-  if (r.wo) return { g: it.g, w, wo: true };
+  if (r.wo) return { g: it.g, key: it.key, w, wo: true };
   const sets = (r.s || []).map(([x, y]) => flip ? `${y}-${x}` : `${x}-${y}`).join(' ');
   const sa = flip ? o.sb : o.sa, sb = flip ? o.sa : o.sb;
-  return { g: it.g, w, sets, score: `${sa}-${sb}` };
+  return { g: it.g, key: it.key, w, sets, score: `${sa}-${sb}` };
 }
 function mcPlayersHtml(text, res) {
   const t = _mcEsc(text);
@@ -9437,6 +9437,17 @@ function renderMatchCalendar() {
 // Günün sonuçları: o gün oynanan maçlar grup grup + grup puan durumu
 // Maç günü: gece 06:00'dan önce girilen sonuçlar bir önceki günün sayılır (gece oynanan maçlar için)
 function ttPlayDay() { return _mcIso(new Date(Date.now() - 6 * 3600 * 1000)); }
+// Tarihi olmayan eski sonuçlara, takvimdeki eşleşen maçın gününü ata
+function ttUndatedKeys(tt) { return Object.keys((tt && tt.res) || {}).filter(k => tt.res[k] && !tt.res[k].d); }
+async function ttFillDatesFromCalendar() {
+  const tt0 = ttLoad(); if (!tt0) return;
+  const idx = mcBuildIndex(tt0), assign = {};
+  mcLoad().forEach(m => { const r = mcMatchResult(idx, m.text); if (r && r.key && !r.pending) assign[r.key] = m.date; });
+  const n0 = Object.keys(assign).filter(k => tt0.res[k] && !tt0.res[k].d).length;
+  if (!n0) { showToast('Takvimle eşleşen tarihsiz sonuç bulunamadı', 'err'); return; }
+  await ttMutate(tt => { Object.keys(assign).forEach(k => { if (tt.res[k] && !tt.res[k].d) tt.res[k].d = assign[k]; }); }, `${n0} sonucun tarihi takvimden dolduruldu ✅`);
+  ttDayPick();
+}
 function ttDayPick() {
   const old = document.getElementById('tt-day-sheet'); if (old) old.remove();
   const ov = document.createElement('div');
@@ -9446,6 +9457,7 @@ function ttDayPick() {
     <div style="font-weight:900;font-size:16px;margin-bottom:4px">📅 Günün Sonuçları</div>
     <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">Hangi günün sonuçları görsele girsin?</div>
     <input type="date" id="tt-day-in" class="finput" value="${ttPlayDay()}" style="width:100%;margin-bottom:12px">
+    ${(() => { const u = ttUndatedKeys(ttLoad()).length; return u && isLoggedIn() ? `<div style="font-size:11.5px;background:rgba(240,192,64,.08);border:1px dashed rgba(240,192,64,.4);border-radius:10px;padding:8px 10px;margin-bottom:12px;color:var(--text-dim)"><b style="color:var(--gold)">${u} sonucun tarihi yok</b> (eski girişler), bu yüzden görsellere girmiyor.<br><button class="tt-btn" style="margin-top:6px" onclick="ttFillDatesFromCalendar()">📅 Tarihleri takvimden doldur</button></div>` : ''; })()}
     <div style="display:flex;gap:8px"><button class="btn btn-green" style="flex:1" id="tt-day-go">Görsel oluştur</button><button class="btn" id="tt-day-x">İptal</button></div></div>`;
   document.body.appendChild(ov);
   ov.querySelector('#tt-day-x').onclick = () => ov.remove();
@@ -9460,20 +9472,20 @@ async function _ttDownloadDayImage(date) {
   const tt = ttLoad();
   if (!tt) { showToast('Henüz takım girilmemiş', 'err'); return; }
   const today = ttPlayDay();
-  // Tarihi kaydedilmemiş eski sonuçlar sadece "bugün" için sayılır
-  const onDay = key => { const r = tt.res[key]; return r && ((r.d || today) === date); };
-  const blocks = [];
+  // Tarihi olmayan eski sonuçlar hiçbir günün görseline girmez (ttFillDatesFromCalendar ile doldurulur)
+  const onDay = key => { const r = tt.res[key]; return r && r.d === date; };
+  const blocks = []; let anyPlayed = false;
   for (let g = 0; g < 6; g++) {
     const ties = ttGroupTies(tt, g).map(tie => ({ tie, ms: ttTieMatches(tie).filter(m => onDay(m.key)) })).filter(x => x.ms.length);
-    if (!ties.length) continue;
     const tbl = ttGroupTable(tt, g);
     const rows = tbl.list.map((r, i) => `<tr><td>${i + 1}</td><td style="text-align:left">${_ttEsc(ttTeamName(tt, r.id))}</td><td>${r.mp}</td><td>${r.mw}</td><td>${r.mp - r.mw}</td><td>${r.sd > 0 ? '+' : ''}${r.sd}</td><td>${r.gw}-${r.gl}</td><td><b>${r.pts}</b></td></tr>`).join('');
-    const tieHtml = ties.map(({ tie, ms }) => `<div class="tt-tie"><div class="tt-tt">${_ttEsc(ttTeamName(tt, tie.a))} – ${_ttEsc(ttTeamName(tt, tie.b))}</div>${ms.map(m => ttMatchRowHtml(tt, tie, m, false)).join('')}</div>`).join('');
+    if (ties.length) anyPlayed = true;
+    const tieHtml = !ties.length ? '<div style="font-size:12px;color:var(--text-dim);padding:2px 0 6px">Bu gün bu grupta maç oynanmadı</div>' : ties.map(({ tie, ms }) => `<div class="tt-tie"><div class="tt-tt">${_ttEsc(ttTeamName(tt, tie.a))} – ${_ttEsc(ttTeamName(tt, tie.b))}</div>${ms.map(m => ttMatchRowHtml(tt, tie, m, false)).join('')}</div>`).join('');
     blocks.push(`<div class="tt-group" style="margin-bottom:0"><div class="tt-gh"><span>GRUP ${TT_LETTERS[g]}</span><span style="font-weight:600;opacity:.8;font-size:11px">${tbl.done}/${tbl.total} maç oynandı</span></div>
       <div style="padding:8px 14px 4px">${tieHtml}</div>
       <table class="tt-table"><thead><tr><th>#</th><th style="text-align:left">Takım</th><th>Maç</th><th>G</th><th>M</th><th>Set</th><th>Oyun</th><th>Puan</th></tr></thead><tbody>${rows}</tbody></table></div>`);
   }
-  if (!blocks.length) { showToast(mcDayLabel(date) + ' için girilmiş sonuç yok', 'err'); return; }
+  if (!anyPlayed) { showToast(mcDayLabel(date) + ' için girilmiş sonuç yok', 'err'); return; }
   showToast('Görsel hazırlanıyor... ⏳', 'ok');
   const cols = blocks.length > 1 ? 2 : 1;
   const box = imgCaptureBox();
