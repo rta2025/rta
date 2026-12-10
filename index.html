@@ -9083,7 +9083,7 @@ function ttMatchRowHtml(tt, tie, m, admin) {
     const wa = o && o.w === 'a', wb = o && o.w === 'b';
     who = `<span style="${wa ? 'color:var(--accent);font-weight:800' : ''}">${side(tie.a, m.a)}</span> <span style="color:var(--text-dim)">–</span> <span style="${wb ? 'color:var(--accent);font-weight:800' : ''}">${side(tie.b, m.b)}</span>`;
   }
-  const typ = m.type === 'double' ? 'Çift' : 'Tek ' + (m.a ? m.a[0] : '?') + '-' + (m.b ? m.b[0] : '?');
+  const typ = m.type === 'double' ? ('Çift' + (tie.stage !== 'group' && m.a && m.b ? ' (' + m.a.join('+') + ')' + (m.a.join() === m.b.join() ? '' : '-(' + m.b.join('+') + ')') : '')) : 'Tek ' + (m.a ? m.a[0] : '?') + '-' + (m.b ? m.b[0] : '?');
   const score = o ? `<span class="tt-sc">${_ttEsc(ttScoreText(r))}${tie.stage === 'group' ? ` <span style="opacity:.7">(${o.pa}-${o.pb})</span>` : ''}</span>` : '';
   const canEnter = admin && tie.a && tie.b && m.a && m.b;
   const btn = canEnter ? `<button class="tt-btn" onclick="ttToggleForm('${key}')">${o ? '✏️' : 'Skor gir'}</button>` : '';
