@@ -9493,8 +9493,7 @@ async function _ttDownloadDayImage(date) {
   showToast('Görsel hazırlanıyor... ⏳', 'ok');
   const cols = blocks.length > 1 ? 2 : 1;
   const box = imgCaptureBox();
-  box.style.cssText = `position:fixed;left:-9999px;top:0;width:${cols === 2 ? 940 : 500}px;padding:22px 20px 16px;background:linear-gradient(160deg,#4a2a8f,#27134f);color:#fff;font-family:inherit`;
-  box.className = 'tt-purple';
+  box.style.cssText = `position:fixed;left:-9999px;top:0;width:${cols === 2 ? 940 : 500}px;padding:22px 20px 16px;background:#0d120d;color:var(--text);font-family:inherit`;
   box.innerHTML = `<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800">RTA TAKIM TURNUVASI · GÜNÜN SONUÇLARI</div><div style="font-size:26px;font-weight:900;margin-top:2px">🏆 Rize Cup 3</div><div style="font-size:14px;color:var(--gold);font-weight:800;margin-top:4px">${mcDayLabel(date)}</div></div>
     <div style="display:grid;grid-template-columns:${cols === 2 ? '1fr 1fr' : '1fr'};gap:14px;align-items:start">${blocks.join('')}</div>
     <div style="display:flex;justify-content:space-between;font-size:10px;letter-spacing:.08em;color:var(--text-dim);padding:12px 4px 0"><span>Rize Tenis Akademisi</span><span>rtaligleri.com</span></div>`;
@@ -9502,7 +9501,7 @@ async function _ttDownloadDayImage(date) {
   try {
     await new Promise(r => setTimeout(r, 60));
     showToast('Görsel çiziliyor… (2/3)', 'ok');
-    const canvas = await imgRender(box, { backgroundColor: '#27134f', scale: cols === 2 ? 2 : 3, useCORS: true });
+    const canvas = await imgRender(box, { backgroundColor: '#0d120d', scale: cols === 2 ? 2 : 3, useCORS: true });
     showToast('PNG hazırlanıyor… (3/3)', 'ok');
     const blob = await Promise.race([new Promise(r => canvas.toBlob(r, 'image/png')), new Promise(r => setTimeout(() => r(null), 15000))]);
     if (!blob) { showToast('Görsel oluşturulamadı: PNG üretilemedi', 'err'); return; }
