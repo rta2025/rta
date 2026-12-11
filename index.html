@@ -8892,6 +8892,11 @@ function ttOutcome(r) {
     return { w, pa: w === 'a' ? 4 : 0, pb: w === 'b' ? 4 : 0, sa: w === 'a' ? 2 : 0, sb: w === 'b' ? 2 : 0, ga: w === 'a' ? 12 : 0, gb: w === 'b' ? 12 : 0, wo: true };
   }
   const s = r.s || [];
+  if (r.ret === 'a' || r.ret === 'b') {
+    const w = r.ret === 'a' ? 'b' : 'a';
+    let ga = 0, gb = 0; s.forEach(([a, b]) => { ga += a; gb += b; });
+    return { w, pa: w === 'a' ? 4 : 1, pb: w === 'b' ? 4 : 1, sa: w === 'a' ? 2 : 0, sb: w === 'b' ? 2 : 0, ga, gb, wo: false, ret: true };
+  }
   let sa = 0, sb = 0, ga = 0, gb = 0;
   s.forEach(([a, b], i) => {
     if (a > b) sa++; else if (b > a) sb++;
@@ -8904,7 +8909,7 @@ function ttOutcome(r) {
   const pw = straight ? 4 : 3, pl = straight ? 1 : 2;
   return { w, pa: w === 'a' ? pw : pl, pb: w === 'b' ? pw : pl, sa, sb, ga, gb, wo: false };
 }
-const ttScoreText = r => !r ? '' : (r.wo ? 'Hükmen' : (r.s || []).map(x => x[0] + '-' + x[1]).join(' '));
+const ttScoreText = r => !r ? '' : (r.wo ? 'Hükmen' : (r.s || []).map(x => x[0] + '-' + x[1]).join(' ') + (r.ret ? ' · Retired' : ''));
 
 function ttTieMatches(tie) {
   return (tie.specs || []).map(sp => ({ ...sp, key: `${tie.key}:${sp.k}` }));
@@ -9055,13 +9060,18 @@ function ttSaveResult(key) {
       if (a === '' || b === '') { showToast('Set skorlarını eksiksiz girin', 'err'); return; }
       sets.push([parseInt(a), parseInt(b)]);
     }
+    if (wo === 'ra' || wo === 'rb') {
+      if (!sets.length) { showToast('Çekilmeden önceki skoru girin', 'err'); return; }
+      res = { s: sets, ret: wo === 'ra' ? 'a' : 'b' };
+    } else {
     if (sets.length < 2) { showToast('En az 2 set girin', 'err'); return; }
     let sa = 0, sb = 0; const used = [];
     for (const s of sets) { if (sa === 2 || sb === 2) break; used.push(s); if (s[0] > s[1]) sa++; else if (s[1] > s[0]) sb++; }
     if (sa < 2 && sb < 2) { showToast('Geçersiz skor: birinin 2 set kazanması gerek', 'err'); return; }
     res = { s: used };
+    }
   }
-  const txt = res.wo ? 'Hükmen' : res.s.map(x => x[0] + '-' + x[1]).join(' ');
+  const txt = res.wo ? 'Hükmen' : res.s.map(x => x[0] + '-' + x[1]).join(' ') + (res.ret ? ' · Retired' : '');
   if (!confirm(`Bu sonuç kaydedilsin mi?\n\n${txt}`)) return;
   const dEl = document.getElementById('ttd-' + id);
   res.d = (dEl && dEl.value) || ttPlayDay();
@@ -9096,12 +9106,14 @@ function ttMatchRowHtml(tt, tie, m, admin) {
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         ${[1, 2, 3].map(i => `<span>${inp(i, 'a', 0)} - ${inp(i, 'b', 1)}</span>`).join('<span style="color:var(--text-dim)">/</span>')}
       </div>
-      <div style="font-size:10.5px;color:var(--text-dim);margin-top:4px">3. set: 10 puanlık tie-break ise 10-7 gibi girin. 2-0 biterse 3. seti boş bırakın.</div>
+      <div style="font-size:10.5px;color:var(--text-dim);margin-top:4px">3. set: 10 puanlık tie-break ise 10-7 gibi girin. 2-0 biterse 3. seti boş bırakın. Retired'da çekilmeden önceki skoru girin (yarım set olabilir).</div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
         <select id="ttwo-${id}" class="finput" style="width:auto;padding:5px 8px;font-size:12px">
           <option value="">Normal sonuç</option>
           <option value="a" ${r && r.wo === 'a' ? 'selected' : ''}>Hükmen: ${_ttEsc(ttTeamName(tt, tie.a))} oyuncusu çıkmadı</option>
           <option value="b" ${r && r.wo === 'b' ? 'selected' : ''}>Hükmen: ${_ttEsc(ttTeamName(tt, tie.b))} oyuncusu çıkmadı</option>
+          <option value="ra" ${r && r.ret === 'a' ? 'selected' : ''}>Retired: ${_ttEsc(ttTeamName(tt, tie.a))} oyuncusu çekildi</option>
+          <option value="rb" ${r && r.ret === 'b' ? 'selected' : ''}>Retired: ${_ttEsc(ttTeamName(tt, tie.b))} oyuncusu çekildi</option>
         </select>
         <input type="date" id="ttd-${id}" class="tt-in" style="width:128px" value="${(r && r.d) || ttPlayDay()}" title="Maçın oynandığı gün">
         <button class="tt-btn" onclick="ttSaveResult('${key}')">💾 Kaydet</button>
@@ -9362,7 +9374,7 @@ function mcMatchResult(idx, text) {
   if (r.wo) return { g: it.g, key: it.key, w, wo: true };
   const sets = (r.s || []).map(([x, y]) => flip ? `${y}-${x}` : `${x}-${y}`).join(' ');
   const sa = flip ? o.sb : o.sa, sb = flip ? o.sa : o.sb;
-  return { g: it.g, key: it.key, w, sets, score: `${sa}-${sb}` };
+  return { g: it.g, key: it.key, w, sets: sets + (r.ret ? ' Ret.' : ''), score: `${sa}-${sb}` };
 }
 function mcPlayersHtml(text, res) {
   const t = _mcEsc(text);
