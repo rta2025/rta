@@ -8894,7 +8894,17 @@ function ttOutcome(r) {
   const s = r.s || [];
   if (r.ret === 'a' || r.ret === 'b') {
     const w = r.ret === 'a' ? 'b' : 'a';
-    let ga = 0, gb = 0; s.forEach(([a, b]) => { ga += a; gb += b; });
+    // Averaj: çekilmeyen oyuncu yarım kalan seti 6'ya tamamlamış, eksik setleri 6-0 kazanmış sayılır
+    const wi = w === 'a' ? 0 : 1, li = 1 - wi;
+    const cs = s.map(x => x.slice());
+    const last = cs[cs.length - 1];
+    if (last) {
+      const done = Math.max(last[0], last[1]) >= 6 && Math.abs(last[0] - last[1]) >= 2 || Math.max(last[0], last[1]) === 7;
+      if (!done) last[wi] = last[li] >= 5 ? last[li] + 2 : 6;
+    }
+    let won = cs.filter(x => x[wi] > x[li]).length;
+    while (won < 2) { const x = [0, 0]; x[wi] = 6; cs.push(x); won++; }
+    let ga = 0, gb = 0; cs.forEach(([a, b]) => { ga += a; gb += b; });
     return { w, pa: w === 'a' ? 4 : 1, pb: w === 'b' ? 4 : 1, sa: w === 'a' ? 2 : 0, sb: w === 'b' ? 2 : 0, ga, gb, wo: false, ret: true };
   }
   let sa = 0, sb = 0, ga = 0, gb = 0;
