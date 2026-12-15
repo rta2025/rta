@@ -8929,6 +8929,7 @@ function ttGroupTable(tt, g) {
   const ids = ttGroupTeams(tt, g);
   const rows = Object.fromEntries(ids.map(id => [id, { id, pts: 0, mw: 0, sd: 0, gd: 0, mp: 0, gw: 0, gl: 0 }]));
   let done = 0, total = 0;
+  const h2h = {}; // ikili averaj: takımların kendi aralarındaki maçlar
   ttGroupTies(tt, g).forEach(tie => {
     ttTieMatches(tie).forEach(m => {
       total++;
@@ -8941,9 +8942,19 @@ function ttGroupTable(tt, g) {
       A.sd += o.sa - o.sb; B.sd += o.sb - o.sa;
       A.gd += o.ga - o.gb; B.gd += o.gb - o.ga;
       A.gw += o.ga; A.gl += o.gb; B.gw += o.gb; B.gl += o.ga;
+      const ha = h2h[tie.a + '|' + tie.b] = h2h[tie.a + '|' + tie.b] || { pts: 0, sd: 0, gd: 0 };
+      ha.pts += o.pa - o.pb; ha.sd += o.sa - o.sb; ha.gd += o.ga - o.gb;
     });
   });
-  const list = Object.values(rows).sort((x, y) => y.pts - x.pts || y.mw - x.mw || y.sd - x.sd || y.gd - x.gd);
+  // Şartname md.15: puan eşitliğinde (iki takım) önce ikili averaj, sonra maç galibiyeti → set averajı → oyun averajı
+  const vals = Object.values(rows);
+  const pair = (x, y) => {
+    if (vals.filter(r => r.pts === x.pts).length !== 2) return 0;
+    const f = h2h[x.id + '|' + y.id], r = h2h[y.id + '|' + x.id];
+    const v = f ? f : (r ? { pts: -r.pts, sd: -r.sd, gd: -r.gd } : null);
+    return v ? (v.pts !== 0 ? -v.pts : (v.sd !== 0 ? -v.sd : -v.gd)) : 0;
+  };
+  const list = vals.sort((x, y) => y.pts - x.pts || pair(x, y) || y.mw - x.mw || y.sd - x.sd || y.gd - x.gd);
   return { list, complete: total > 0 && done === total, done, total };
 }
 // Eleme eşleşmesi sonucu (her galibiyet 1 puan, 2 galibiyet alan kazanır)
