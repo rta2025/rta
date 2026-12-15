@@ -8967,19 +8967,32 @@ function ttKoResult(tt, tie) {
 // Çeyrek finale çıkanlar: 6 grup birincisi + en iyi 2 grup ikincisi
 function ttQualifiers(tt) {
   const tables = [0, 1, 2, 3, 4, 5].map(g => ttGroupTable(tt, g));
-  const winners = [], seconds = [];
+  const winners = [], seconds = [], wRows = [];
   tables.forEach((t, g) => {
     if (!t.complete) return;
     winners.push(t.list[0].id);
-    seconds.push(t.list[1]);
+    wRows.push({ ...t.list[0], g });
+    seconds.push({ ...t.list[1], g });
   });
   const allDone = tables.every(t => t.complete);
-  let best2 = [];
-  if (allDone) best2 = seconds.sort((x, y) => y.pts - x.pts || y.mw - x.mw || y.sd - x.sd || y.gd - x.gd).slice(0, 2).map(r => r.id);
-  return { winners, best2, ready: allDone, all: [...winners, ...best2] };
+  const cmp = (x, y) => y.pts - x.pts || y.mw - x.mw || y.sd - x.sd || y.gd - x.gd;
+  let best2 = [], auto = null, rest = [];
+  if (allDone) {
+    const b2 = seconds.slice().sort(cmp).slice(0, 2);
+    best2 = b2.map(r => r.id);
+    // Şartname: en iyi grup birincisi → en iyi 2 ikincinin puanı düşük olanı; 2. en iyi birinci → diğeri; kalan 4 birinci kura
+    const ws = wRows.slice().sort(cmp);
+    auto = [
+      { a: ws[0].id, b: b2[1].id, same: ws[0].g === b2[1].g },
+      { a: ws[1].id, b: b2[0].id, same: ws[1].g === b2[0].g }
+    ];
+    rest = ws.slice(2).map(r => r.id);
+  }
+  return { winners, best2, ready: allDone, all: [...winners, ...best2], auto, rest };
 }
 function ttKoTies(tt) {
-  const qf = (tt.qf || []).map((p, i) => ({ key: `QF${i + 1}`, label: `Çeyrek Final ${i + 1}`, a: p.a || null, b: p.b || null, specs: TT_SPECS.qf, stage: 'qf' }));
+  const qa = ttQualifiers(tt).auto; // QF1-QF2 şartnameye göre otomatik, QF3-QF4 kura (elle)
+  const qf = [0, 1, 2, 3].map(i => { const p = (qa && i < 2) ? qa[i] : ((tt.qf || [])[i] || {}); return { key: `QF${i + 1}`, label: `Çeyrek Final ${i + 1}`, a: p.a || null, b: p.b || null, specs: TT_SPECS.qf, stage: 'qf' }; });
   const w = i => (qf[i].a && qf[i].b) ? ttKoResult(tt, qf[i]).winner : null;
   const sf = [
     { key: 'SF1', label: 'Yarı Final 1', a: w(0), b: w(1), specs: TT_SPECS.sf, stage: 'sf' },
@@ -9192,7 +9205,7 @@ function ttKoHtml(tt, admin) {
   const ko = ttKoTies(tt);
   const nm = id => id ? _ttEsc(ttTeamName(tt, id)) : '—';
   const qfSel = (i, side) => {
-    const opts = (q.ready ? q.all : tt.teams.map(t => t.id));
+    const opts = (q.ready ? q.rest : tt.teams.map(t => t.id));
     const cur = (tt.qf[i] || {})[side] || '';
     return `<select class="finput tt-sel" onchange="ttSetQf(${i},'${side}',this.value)"><option value="">Takım seç</option>${opts.map(id => `<option value="${id}" ${cur === id ? 'selected' : ''}>${_ttEsc(ttTeamName(tt, id))}</option>`).join('')}</select>`;
   };
@@ -9201,8 +9214,9 @@ function ttKoHtml(tt, admin) {
     Grup birincileri: ${q.winners.length ? q.winners.map(nm).join(', ') : '—'}<br>
     En iyi 2 ikinci: ${q.ready ? q.best2.map(nm).join(', ') : 'tüm gruplar bitince belli olur'}</div>`;
   const setup = admin ? `<div class="admin-only visible" style="background:rgba(240,192,64,.08);border:1px dashed rgba(240,192,64,.4);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:11px">
-    <div style="color:var(--gold);font-weight:800;margin-bottom:6px">Çeyrek final kurası (eşleşmeleri seçin)</div>
-    ${[0, 1, 2, 3].map(i => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px">QF${i + 1}: ${qfSel(i, 'a')} – ${qfSel(i, 'b')}</div>`).join('')}
+    <div style="color:var(--gold);font-weight:800;margin-bottom:6px">Çeyrek final eşleşmeleri</div>
+    ${[0, 1].map(i => `<div style="margin-bottom:4px">QF${i + 1}: ${q.auto ? `<b>${nm(q.auto[i].a)} – ${nm(q.auto[i].b)}</b> <span style="color:var(--text-dim)">(otomatik)</span>${q.auto[i].same ? ' <span style="color:#ff8888">⚠ aynı gruptan</span>' : ''}` : '<span style="color:var(--text-dim)">tüm gruplar bitince otomatik belli olur</span>'}</div>`).join('')}
+    ${[2, 3].map(i => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px">QF${i + 1} (kura): ${qfSel(i, 'a')} – ${qfSel(i, 'b')}</div>`).join('')}
     <div style="color:var(--text-dim);margin-top:4px">Yarı final: QF1 ve QF2 galipleri, QF3 ve QF4 galipleri karşılaşır. Final: yarı final galipleri.</div></div>` : '';
   const block = (title, ties) => `<div class="tt-ko-h">${title}</div>${ties.map(t => ttTieHtml(tt, t, admin)).join('')}`;
   const champ = (ko.fn[0].a && ko.fn[0].b) ? ttKoResult(tt, ko.fn[0]).winner : null;
