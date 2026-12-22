@@ -8995,8 +8995,8 @@ function ttKoTies(tt) {
   const qf = [0, 1, 2, 3].map(i => { const p = (qa && i < 2) ? qa[i] : ((tt.qf || [])[i] || {}); return { key: `QF${i + 1}`, label: `Çeyrek Final ${i + 1}`, a: p.a || null, b: p.b || null, specs: TT_SPECS.qf, stage: 'qf' }; });
   const w = i => (qf[i].a && qf[i].b) ? ttKoResult(tt, qf[i]).winner : null;
   const sf = [
-    { key: 'SF1', label: 'Yarı Final 1', a: w(0), b: w(1), specs: TT_SPECS.sf, stage: 'sf' },
-    { key: 'SF2', label: 'Yarı Final 2', a: w(2), b: w(3), specs: TT_SPECS.sf, stage: 'sf' }
+    { key: 'SF1', label: 'Yarı Final 1', a: w(1), b: w(2), specs: TT_SPECS.sf, stage: 'sf' },
+    { key: 'SF2', label: 'Yarı Final 2', a: w(3), b: w(0), specs: TT_SPECS.sf, stage: 'sf' }
   ];
   const sw = i => (sf[i].a && sf[i].b) ? ttKoResult(tt, sf[i]).winner : null;
   const fn = [{ key: 'FN', label: 'FİNAL', a: sw(0), b: sw(1), specs: TT_SPECS.fn, stage: 'fn' }];
@@ -9217,10 +9217,10 @@ function ttKoHtml(tt, admin) {
     <div style="color:var(--gold);font-weight:800;margin-bottom:6px">Çeyrek final eşleşmeleri</div>
     ${[0, 1].map(i => `<div style="margin-bottom:4px">QF${i + 1}: ${q.auto ? `<b>${nm(q.auto[i].a)} – ${nm(q.auto[i].b)}</b> <span style="color:var(--text-dim)">(otomatik)</span>${q.auto[i].same ? ' <span style="color:#ff8888">⚠ aynı gruptan</span>' : ''}` : '<span style="color:var(--text-dim)">tüm gruplar bitince otomatik belli olur</span>'}</div>`).join('')}
     ${[2, 3].map(i => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px">QF${i + 1} (kura): ${qfSel(i, 'a')} – ${qfSel(i, 'b')}</div>`).join('')}
-    <div style="color:var(--text-dim);margin-top:4px">Yarı final: QF1 ve QF2 galipleri, QF3 ve QF4 galipleri karşılaşır. Final: yarı final galipleri.</div></div>` : '';
+    <div style="color:var(--text-dim);margin-top:4px">Yarı final 1: QF2 ve QF3 galipleri. Yarı final 2: QF4 ve QF1 galipleri. Final: yarı final galipleri.</div></div>` : '';
   const block = (title, ties) => `<div class="tt-ko-h">${title}</div>${ties.map(t => ttTieHtml(tt, t, admin)).join('')}`;
   const champ = (ko.fn[0].a && ko.fn[0].b) ? ttKoResult(tt, ko.fn[0]).winner : null;
-  return `<div class="tt-group" id="tt-ko-anchor"><div class="tt-gh"><span>ELEME AŞAMASI</span></div><div style="padding:10px 14px">
+  return `<div class="tt-group" id="tt-ko-anchor"><div class="tt-gh"><span>ELEME AŞAMASI</span><button class="tt-btn no-capture" style="padding:2px 8px" onclick="ttDownloadBracketImage()">📸 Şema</button></div><div style="padding:10px 14px">
     ${qInfo}${setup}
     ${block('Çeyrek Final', ko.qf)}${block('Yarı Final', ko.sf)}${block('Final', ko.fn)}
     ${champ ? `<div style="text-align:center;font-size:18px;font-weight:900;color:var(--gold);margin-top:12px">🏆 Şampiyon: ${nm(champ)}</div>` : ''}
@@ -9591,6 +9591,76 @@ async function _ttDownloadTeamImage(id) {
     shareImageDirect(blob, `RTA-Rize-Cup-3-${team.name.replace(/\s+/g, '-')}.png`, team.name);
   } catch (e) { console.error(e); showToast('Görsel oluşturulamadı: ' + ((e && e.message) || e), 'err'); }
   finally { box.innerHTML = ''; }
+}
+
+
+// Eleme şeması görseli (çeyrek → yarı → final)
+async function ttDownloadBracketImage() {
+  try { return await _ttDownloadBracketImage(); }
+  catch (e) { console.error(e); showToast('Görsel hatası (hazırlık): ' + ((e && e.message) || e), 'err'); }
+}
+async function _ttDownloadBracketImage() {
+  if (typeof html2canvas === 'undefined') { showToast('Görsel oluşturma aracı yüklenemedi', 'err'); return; }
+  const tt = ttLoad();
+  if (!tt) { showToast('Henüz takım girilmemiş', 'err'); return; }
+  const ko = ttKoTies(tt);
+  if (!ko.qf.some(t => t.a || t.b)) { showToast('Çeyrek final eşleşmeleri henüz belli değil', 'err'); return; }
+  showToast('Görsel hazırlanıyor... ⏳', 'ok');
+  const nm = id => id ? _ttEsc(ttTeamName(tt, id)) : '?';
+  const order = [1, 2, 3, 0];                 // üst yarı: QF2, QF3 · alt yarı: QF4, QF1
+  const cy = [300, 490, 740, 930], BW = 330, BH = 62, G = 8, X0 = 50;
+  let h = '';
+  const ln = (x, y, w, hh) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${hh}px;background:rgba(90,200,90,.55)"></div>`;
+  const hl = (x1, x2, y) => ln(x1, y - 1.5, x2 - x1, 3);
+  const vl = (x, y1, y2) => ln(x - 1.5, Math.min(y1, y2) - 1.5, 3, Math.abs(y2 - y1) + 3);
+  const lab = (x, y, t, w, col) => `<div style="position:absolute;left:${x}px;top:${y}px;${w ? `width:${w}px;text-align:center;` : ''}font-size:15px;font-weight:800;letter-spacing:3px;color:${col || '#7ddc7d'}">${t}</div>`;
+  const box = (x, y, w, hh, t, o = {}) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${hh}px;border-radius:12px;box-sizing:border-box;background:${o.bg || '#162216'};border:${o.bd || '1.5px solid rgba(90,200,90,.35)'};display:flex;align-items:center;justify-content:center;text-align:center;padding:0 10px;font-size:${o.fs || 24}px;font-weight:${o.fw || 700};color:${o.col || '#f1f5f1'}">${t}</div>`;
+  order.forEach((qi, row) => {
+    const t = ko.qf[qi], r = (t.a && t.b) ? ttKoResult(tt, t) : { winner: null, wa: 0, wb: 0, played: 0 };
+    const top = cy[row] - BH - G / 2, bot = cy[row] + G / 2;
+    const win = id => id && r.winner === id;
+    const st = id => win(id) ? { bg: '#1c3a1c', bd: '2px solid #5dd65d', col: '#fff' } : (r.winner ? { col: '#7d927d' } : {});
+    const score = r.played ? ` <span style="font-size:16px;opacity:.8">${r.wa}-${r.wb}</span>` : '';
+    h += lab(X0, top - 30, `ÇEYREK FİNAL ${qi + 1}`);
+    h += box(X0, top, BW, BH, nm(t.a) + (t.a && r.played ? ` <span style="font-size:16px;opacity:.8;margin-left:8px">${r.wa}</span>` : ''), st(t.a));
+    h += box(X0, bot, BW, BH, nm(t.b) + (t.b && r.played ? ` <span style="font-size:16px;opacity:.8;margin-left:8px">${r.wb}</span>` : ''), st(t.b));
+    const xr = X0 + BW;
+    h += hl(xr, xr + 30, top + BH / 2) + hl(xr, xr + 30, bot + BH / 2) + vl(xr + 30, top + BH / 2, bot + BH / 2) + hl(xr + 30, xr + 50, cy[row]);
+  });
+  const sfy = [(cy[0] + cy[1]) / 2, (cy[2] + cy[3]) / 2], SX = X0 + BW + 70, SW = 210;
+  const sfw = ko.sf.map(t => (t.a && t.b) ? ttKoResult(tt, t).winner : null);
+  sfy.forEach((y, k) => {
+    const t = ko.sf[k];
+    h += lab(SX, y - 58, `YARI FİNAL ${k + 1}`, SW);
+    const pair = (t.a || t.b) ? `${nm(t.a)}<br>${nm(t.b)}` : '?';
+    h += box(SX, y - 40, SW, 80, pair, { fs: (t.a || t.b) ? 19 : 30, col: (t.a || t.b) ? '#f1f5f1' : '#6c8f6c', bg: '#101a10' });
+  });
+  const bx = SX - 20;
+  h += vl(bx, cy[0], cy[1]) + hl(bx, SX, sfy[0]) + vl(bx, cy[2], cy[3]) + hl(bx, SX, sfy[1]);
+  const FX = SX + SW + 70, FW = 1080 - FX - 40, fy = (sfy[0] + sfy[1]) / 2, fx2 = SX + SW + 35;
+  h += hl(SX + SW, fx2, sfy[0]) + hl(SX + SW, fx2, sfy[1]) + vl(fx2, sfy[0], sfy[1]) + hl(fx2, FX, fy);
+  const champ = (ko.fn[0].a && ko.fn[0].b) ? ttKoResult(tt, ko.fn[0]).winner : null;
+  h += lab(FX, fy - 78, 'FİNAL', FW, '#ffc83d');
+  h += box(FX, fy - 44, FW, 88, champ ? nm(champ) : '🏆', { bg: '#1d1a0a', bd: '2px solid rgba(255,200,60,.55)', fs: champ ? 22 : 44, col: '#ffc83d' });
+  const box0 = imgCaptureBox();
+  box0.style.cssText = 'position:fixed;left:-9999px;top:0;width:1080px;height:1190px;background:#0d120d;color:#f1f5f1;font-family:inherit;overflow:hidden';
+  box0.innerHTML = `<div style="position:absolute;left:0;top:50px;width:1080px;text-align:center;font-size:16px;letter-spacing:6px;font-weight:800;color:#5dd65d">RTA TAKIM TURNUVASI</div>
+    <div style="position:absolute;left:0;top:84px;width:1080px;text-align:center;font-size:52px;font-weight:900">🏆 ${_ttEsc(tt.name || 'Rize Cup 3')}</div>
+    <div style="position:absolute;left:0;top:158px;width:1080px;text-align:center;font-size:26px;font-weight:800;color:#ffc83d">Eleme Aşaması</div>
+    ${h}
+    <div style="position:absolute;left:50px;top:1136px;font-size:15px;letter-spacing:2px;color:#5a7a5a">Rize Tenis Akademisi</div>
+    <div style="position:absolute;right:50px;top:1136px;font-size:15px;letter-spacing:2px;color:#5a7a5a">rtaligleri.com</div>`;
+  document.body.appendChild(box0);
+  try {
+    await new Promise(r => setTimeout(r, 60));
+    showToast('Görsel çiziliyor… (2/3)', 'ok');
+    const canvas = await imgRender(box0, { backgroundColor: '#0d120d', scale: 1.5, useCORS: true });
+    showToast('PNG hazırlanıyor… (3/3)', 'ok');
+    const blob = await Promise.race([new Promise(r => canvas.toBlob(r, 'image/png')), new Promise(r => setTimeout(() => r(null), 15000))]);
+    if (!blob) { showToast('Görsel oluşturulamadı: PNG üretilemedi', 'err'); return; }
+    shareImageDirect(blob, 'RTA-Rize-Cup-3-eleme-semasi.png', 'Eleme şeması');
+  } catch (e) { console.error(e); showToast('Görsel oluşturulamadı: ' + ((e && e.message) || e), 'err'); }
+  finally { box0.innerHTML = ''; }
 }
 
 // Gruplar ve puan durumu: sitede göründüğü haliyle görsel (fikstür detayları hariç)
