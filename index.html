@@ -2052,6 +2052,12 @@ body.hc-wait .page { visibility: hidden; }
 .mc-pl { flex:1; font-size:13px; line-height:1.35; min-width:0; }
 .mc-b { font-size:9px; font-weight:800; padding:2px 6px; border-radius:6px; background:var(--surface3); color:var(--accent); margin-left:6px; white-space:nowrap; }
 .mc-b.c { color:var(--gold); }
+.tt-gwrap { margin-top: 14px; }
+.tt-gwrap > summary { cursor: pointer; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; color: var(--accent); font-weight: 800; font-size: 13px; list-style: none; }
+.tt-gwrap[open] > summary { margin-bottom: 12px; }
+.tt-gwrap > summary::-webkit-details-marker { display: none; }
+.tt-gwrap > summary::before { content: '▸ '; }
+.tt-gwrap[open] > summary::before { content: '▾ '; }
 .tt-purple { --accent:#d9c8ff; --gold:#ffd86b; --border:rgba(220,200,255,.3); --surface:rgba(20,8,50,.55); --surface2:rgba(217,200,255,.16); --surface3:rgba(217,200,255,.16); --text:#ffffff; --text-dim:rgba(230,220,255,.75); }
 .tt-purple .tt-gh { background:rgba(217,200,255,.14); }
 .tt-purple .tt-table td { border-bottom-color:rgba(220,200,255,.15); }
@@ -9200,6 +9206,46 @@ function ttGroupHtml(tt, g, admin) {
       ${ttGroupTies(tt, g).map(tie => ttTieHtml(tt, tie, admin)).join('')}</details></div>`;
 }
 
+let _ttKoSel = null;
+function ttKoPick(key) { _ttKoSel = key; renderTeamTournament(); }
+// Eleme ağacı (çeyrek → yarı → final), kutulara dokununca altta eşleşme detayı açılır
+function ttKoTreeHtml(tt, ko, sel) {
+  const nm = id => id ? _ttEsc(ttTeamName(tt, id)) : '?';
+  const cy = [62, 152, 262, 352], BH = 28, G = 3;
+  const order = [1, 2, 3, 0];   // üst yarı: ÇF2, ÇF3 · alt yarı: ÇF4, ÇF1
+  const P = v => (v / 360 * 100).toFixed(2) + '%';
+  const ln = (x, y, w, h) => `<div style="position:absolute;left:${P(x)};top:${y}px;width:${P(w)};height:${h}px;background:rgba(90,200,90,.55)"></div>`;
+  const hl = (a, b, y) => ln(a, y - 1, b - a, 2);
+  const vl = (x, a, b) => `<div style="position:absolute;left:${P(x - 1)};top:${Math.min(a, b) - 1}px;width:2px;height:${Math.abs(b - a) + 2}px;background:rgba(90,200,90,.55)"></div>`;
+  const lab = (x, y, t, col) => `<div style="position:absolute;left:${P(x)};top:${y}px;font-size:8px;letter-spacing:1.5px;font-weight:800;color:${col || '#5dd65d'};white-space:nowrap">${t}</div>`;
+  const slot = (x, y, w, h, inner, o = {}) => `<div onclick="ttKoPick('${o.key}')" style="position:absolute;left:${P(x)};top:${y}px;width:${P(w)};height:${h}px;box-sizing:border-box;border-radius:7px;cursor:pointer;background:${o.bg || 'var(--surface2)'};border:${o.bd || '1px solid rgba(90,200,90,.3)'};${o.sel ? 'box-shadow:0 0 0 2px #ffc83d;' : ''}display:flex;align-items:center;justify-content:${o.j || 'space-between'};padding:0 7px;font-size:${o.fs || 11.5}px;font-weight:700;color:${o.col || 'var(--text)'};white-space:nowrap;overflow:hidden">${inner}</div>`;
+  const res = t => (t.a && t.b) ? ttKoResult(tt, t) : { winner: null, wa: 0, wb: 0, played: 0 };
+  let h = '';
+  order.forEach((qi, row) => {
+    const t = ko.qf[qi], r = res(t), c = cy[row], top = c - BH - G / 2, bot = c + G / 2, BW = 132;
+    const st = id => (id && r.winner === id) ? { bg: '#1c3a1c', bd: '1.5px solid #5dd65d' } : (r.winner ? { col: '#6f846f' } : {});
+    const live = r.played && !r.winner ? ' · <span style="color:#ffc83d">DEVAM EDİYOR</span>' : '';
+    h += lab(0, top - 12, `ÇF ${qi + 1}${live}`);
+    h += slot(0, top, BW, BH, `<span style="overflow:hidden;text-overflow:ellipsis">${nm(t.a)}</span><span style="opacity:.85">${t.a && r.played ? r.wa : ''}</span>`, { ...st(t.a), key: t.key, sel: sel === t.key });
+    h += slot(0, bot, BW, BH, `<span style="overflow:hidden;text-overflow:ellipsis">${nm(t.b)}</span><span style="opacity:.85">${t.b && r.played ? r.wb : ''}</span>`, { ...st(t.b), key: t.key, sel: sel === t.key });
+    h += hl(BW, BW + 8, top + BH / 2) + hl(BW, BW + 8, bot + BH / 2) + vl(BW + 8, top + BH / 2, bot + BH / 2) + hl(BW + 8, BW + 16, c);
+  });
+  const sfy = [(cy[0] + cy[1]) / 2, (cy[2] + cy[3]) / 2], SX = 158, SW = 100, bx = 148;
+  ko.sf.forEach((t, k) => {
+    const y = sfy[k], r = res(t);
+    const line = id => `<div style="overflow:hidden;text-overflow:ellipsis;${!id ? 'color:#6c8f6c' : (r.winner === id ? 'color:#8be88b' : (r.winner ? 'color:#6f846f' : ''))}">${nm(id)}</div>`;
+    h += lab(SX, y - 34, `YARI FİNAL ${k + 1}`);
+    h += slot(SX, y - 24, SW, 48, `<div style="width:100%;line-height:1.5;font-size:10px">${line(t.a)}${line(t.b)}</div>`, { key: t.key, sel: sel === t.key, bg: '#101a10', j: 'flex-start' });
+  });
+  h += vl(bx, cy[0], cy[1]) + hl(bx, SX, sfy[0]) + vl(bx, cy[2], cy[3]) + hl(bx, SX, sfy[1]);
+  const FX = 274, FW = 86, fy = (sfy[0] + sfy[1]) / 2, f2 = 266;
+  h += hl(SX + SW, f2, sfy[0]) + hl(SX + SW, f2, sfy[1]) + vl(f2, sfy[0], sfy[1]) + hl(f2, FX, fy);
+  const fnT = ko.fn[0], champ = (fnT.a && fnT.b) ? ttKoResult(tt, fnT).winner : null;
+  h += lab(FX, fy - 34, 'FİNAL', '#ffc83d');
+  h += slot(FX, fy - 22, FW, 44, champ ? `<span style="font-size:9.5px;white-space:normal;text-align:center;line-height:1.2">${nm(champ)}</span>` : '🏆', { key: fnT.key, sel: sel === fnT.key, bg: '#1d1a0a', bd: '1.5px solid rgba(255,200,60,.5)', col: '#ffc83d', fs: champ ? 10 : 22, j: 'center' });
+  return `<div style="position:relative;width:100%;height:400px;margin-bottom:6px">${h}</div>`;
+}
+
 function ttKoHtml(tt, admin) {
   const q = ttQualifiers(tt);
   const ko = ttKoTies(tt);
@@ -9220,6 +9266,21 @@ function ttKoHtml(tt, admin) {
     <div style="color:var(--text-dim);margin-top:4px">Yarı final 1: QF2 ve QF3 galipleri. Yarı final 2: QF4 ve QF1 galipleri. Final: yarı final galipleri.</div></div>` : '';
   const block = (title, ties) => `<div class="tt-ko-h">${title}</div>${ties.map(t => ttTieHtml(tt, t, admin)).join('')}`;
   const champ = (ko.fn[0].a && ko.fn[0].b) ? ttKoResult(tt, ko.fn[0]).winner : null;
+  if (ko.qf.some(t => t.a || t.b)) {
+    const all = [...ko.qf, ...ko.sf, ...ko.fn];
+    let sel = all.find(t => t.key === _ttKoSel) ? _ttKoSel : null;
+    if (!sel) { const nx = all.find(t => t.a && t.b && !ttKoResult(tt, t).winner); sel = nx ? nx.key : 'FN'; }
+    const st = all.find(t => t.key === sel);
+    const detail = (st.a && st.b) ? ttTieHtml(tt, st, admin) : `<div class="tt-tie"><div class="tt-tt">${_ttEsc(st.label)}</div><div style="font-size:12px;color:var(--text-dim)">Takımlar önceki turun sonucuna göre belli olacak.</div></div>`;
+    const setupOpen = admin && !(tt.qf[2] && tt.qf[2].a && tt.qf[2].b && tt.qf[3] && tt.qf[3].a && tt.qf[3].b);
+    return `<div class="tt-group" id="tt-ko-anchor"><div class="tt-gh"><span>ELEME AŞAMASI</span><button class="tt-btn no-capture" style="padding:2px 8px" onclick="ttDownloadBracketImage()">📸 Şema</button></div><div style="padding:10px 12px">
+      ${champ ? `<div style="text-align:center;font-size:17px;font-weight:900;color:var(--gold);margin-bottom:8px">🏆 Şampiyon: ${nm(champ)}</div>` : ''}
+      ${ttKoTreeHtml(tt, ko, sel)}
+      <div style="font-size:10px;color:var(--text-dim);margin:-2px 0 8px;text-align:center">Maç detayı ve skor için kutuya dokun</div>
+      ${detail}
+      ${admin ? `<details ${setupOpen ? 'open' : ''}><summary style="font-size:12px;color:var(--text-dim);cursor:pointer;margin-top:8px">Çeyrek final eşleşme ayarı</summary>${qInfo}${setup}</details>` : `<details><summary style="font-size:12px;color:var(--text-dim);cursor:pointer;margin-top:8px">Çeyrek finale çıkanlar</summary>${qInfo}</details>`}
+    </div></div>`;
+  }
   return `<div class="tt-group" id="tt-ko-anchor"><div class="tt-gh"><span>ELEME AŞAMASI</span><button class="tt-btn no-capture" style="padding:2px 8px" onclick="ttDownloadBracketImage()">📸 Şema</button></div><div style="padding:10px 14px">
     ${qInfo}${setup}
     ${block('Çeyrek Final', ko.qf)}${block('Yarı Final', ko.sf)}${block('Final', ko.fn)}
@@ -9428,7 +9489,7 @@ function mcScoreHtml(res) {
 }
 function mcJump(g) {
   if (g == null || g < 0) { const k = document.getElementById('tt-ko-anchor'); if (k) k.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  _ttOpen['g' + g] = true;
+  _ttOpen['g' + g] = true; _ttOpen.groups = true;
   renderTeamTournament();
   const el = document.getElementById('tt-g-' + g);
   if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.style.transition = 'box-shadow .3s'; el.style.boxShadow = '0 0 0 2px var(--gold)'; setTimeout(() => { el.style.boxShadow = ''; }, 1800); }
@@ -9712,8 +9773,12 @@ function renderTeamTournament() {
     <div class="tt-hero"><div><div style="font-size:1.1rem;font-weight:900">🏆 Gruplar ve Maç Sonuçları</div><div style="font-size:12px;color:var(--text-dim);margin-top:3px">54 oyuncu · 18 takım · 6 grup · her eşleşme 2 tekler + 1 çiftler</div></div>
       <div style="display:flex;gap:6px;flex-shrink:0"><button class="tt-btn" onclick="ttSync(true);showToast('Güncellendi','ok')">🔄</button><button class="tt-btn" onclick="ttDownloadImage()">📸 Görsel</button><button class="tt-btn" onclick="ttDayPick()">📅 Günün Sonuçları</button>${admin ? `<button class="tt-btn" style="color:#ff8888;border-color:rgba(224,85,85,.4)" onclick="ttReset()">Sıfırla</button>` : ''}</div></div>
     ${startBtn}${pendingNote}
-    ${[0, 1, 2, 3, 4, 5].map(g => ttGroupHtml(tt, g, admin)).join('')}
-    ${ttKoHtml(tt, admin)}
+    ${started && ttKoTies(tt).qf.some(t => t.a || t.b)
+      ? `${ttKoHtml(tt, admin)}
+    <details id="tt-groups-wrap" class="tt-gwrap" ${_ttOpen.groups ? 'open' : ''} ontoggle="_ttOpen.groups=this.open"><summary>Grup aşaması (6 grup) · puan durumları ve sonuçlar</summary>
+      ${[0, 1, 2, 3, 4, 5].map(g => ttGroupHtml(tt, g, admin)).join('')}</details>`
+      : `${[0, 1, 2, 3, 4, 5].map(g => ttGroupHtml(tt, g, admin)).join('')}
+    ${ttKoHtml(tt, admin)}`}
   </div>`;
   Object.keys(_dirty).forEach(id => {
     const i = document.getElementById(id);
